@@ -25,8 +25,8 @@
  * agent writes). Requesting it on the client still fails closed.
  */
 
-import { readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { lstatSync, mkdirSync, readFileSync } from "node:fs";
+import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { writeFileAtomic } from "../fsutil.js";
 import { createBackend, DEFAULT_PI_MAX_TOKENS, type BackendDeps, type LocalModelConfig } from "./config.js";
@@ -43,7 +43,42 @@ import { OllamaBackend } from "./ollama.js";
 import { ModelError, type ModelBackend, type ProbeResult } from "./types.js";
 
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-const CACHE_PATH = join(tmpdir(), "veriharness-local-model-caps.json");
+const CACHE_FILE = "local-model-caps.json";
+
+/**
+ * Return the path of the tool-check cache file, or null when no private cache folder is available.
+ * The folder is `VERIHARNESS_CACHE_DIR`, or a folder for the current user under the temp folder.
+ * The function creates the folder with mode 0700. It returns null when the folder is a symbolic link,
+ * is not a folder, or (on POSIX) belongs to a different user or gives access to other users. A null
+ * path turns the cache off, so the live tool check always runs.
+ */
+export function localModelCachePath(env: NodeJS.ProcessEnv = process.env, base: string = tmpdir()): string | null {
+  const user = typeof process.getuid === "function" ? String(process.getuid()) : userInfo().username;
+  const dir = env.VERIHARNESS_CACHE_DIR || join(base, `veriharness-${user}`);
+  try {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const st = lstatSync(dir);
+    if (st.isSymbolicLink() || !st.isDirectory()) return null;
+    if (!ownedPrivately(st)) return null;
+  } catch {
+    return null;
+  }
+  return join(dir, CACHE_FILE);
+}
+
+/** True when the entry belongs to the current user and other users have no access. Always true on Windows. */
+function ownedPrivately(st: { uid: number; mode: number }): boolean {
+  if (typeof process.getuid !== "function") return true;
+  return st.uid === process.getuid() && (st.mode & 0o077) === 0;
+}
+
+/** Read the cache file only when it is a regular file that the current user owns. */
+function readTrusted(path: string): string | undefined {
+  const st = lstatSync(path);
+  if (!st.isFile()) return undefined;
+  if (typeof process.getuid === "function" && st.uid !== process.getuid()) return undefined;
+  return readFileSync(path, "utf8");
+}
 
 const PING_TOOL = {
   name: "ping",
@@ -174,8 +209,12 @@ async function confirmTools(
 }
 
 function readCache(key: string, now: number): boolean | undefined {
+  const path = localModelCachePath();
+  if (path === null) return undefined;
   try {
-    const parsed = JSON.parse(readFileSync(CACHE_PATH, "utf8")) as Record<string, { at?: number }>;
+    const text = readTrusted(path);
+    if (text === undefined) return undefined;
+    const parsed = JSON.parse(text) as Record<string, { at?: number }>;
     const hit = parsed[key];
     if (!hit || typeof hit.at !== "number") return undefined;
     if (now - hit.at > CACHE_TTL_MS) return undefined;
@@ -186,12 +225,14 @@ function readCache(key: string, now: number): boolean | undefined {
 }
 
 function writeCache(key: string, now: number): void {
+  const path = localModelCachePath();
+  if (path === null) return;
   let parsed: Record<string, { at: number }> = {};
   try {
-    parsed = JSON.parse(readFileSync(CACHE_PATH, "utf8")) as Record<string, { at: number }>;
+    parsed = JSON.parse(readTrusted(path) ?? "{}") as Record<string, { at: number }>;
   } catch {
     parsed = {};
   }
   parsed[key] = { at: now };
-  writeFileAtomic(CACHE_PATH, JSON.stringify(parsed));
+  writeFileAtomic(path, JSON.stringify(parsed));
 }
