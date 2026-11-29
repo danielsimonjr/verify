@@ -277,7 +277,7 @@ describe("sb2 grade (docker and the cell comparison replaced by stand-ins)", () 
     const r = one({ FAKE_DOCKER_MODE: "hang", SB2_RECALC_TIMEOUT: "700", FAKE_KILL_MS: "11000" });
     expect(r.stderr).toMatch(/recalc failed \(timed out after 700 ms/);
     expect(dockerLog().some((c) => c.sub === "kill-done")).toBe(true);
-  });
+  }, 30_000); // the fake kill takes 11 s by design; a bare `bun test` (5 s default) must not time it out
 
   test("a recalc that reports an error names the marker and the output", () => {
     const r = one({ FAKE_DOCKER_MODE: "bad" });

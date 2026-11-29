@@ -7,6 +7,7 @@ All notable changes to this project are recorded here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- The test "a recalc timeout waits for a slow docker kill to finish" has its own 30 s timeout. Its fake kill takes 11 s by design, so a bare `bun test` (5 s default) timed it out on Windows.
 - The test of a relative `CLAUDE_CONFIG_DIR` runs in its own temp folder, so a test run no longer leaves `rel-config-dir-for-test` in the repo root.
 
 ## [0.12.16] - 2026-11-27
