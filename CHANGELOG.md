@@ -6,6 +6,12 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Security
+- The tool-check cache of local models moves from a fixed file in the shared temp folder to a per-user
+  folder (`veriharness-<uid>`, mode 0700, or `VERIHARNESS_CACHE_DIR`). The cache is off when the folder
+  is a symbolic link, is not a folder, or belongs to another user, and a cache file that another user
+  owns is not read. Another local user can no longer plant a cache hit that skips the live tool check.
+
 ### Fixed
 - The test "a recalc timeout waits for a slow docker kill to finish" has its own 30 s timeout. Its fake kill takes 11 s by design, so a bare `bun test` (5 s default) timed it out on Windows.
 - The test of a relative `CLAUDE_CONFIG_DIR` runs in its own temp folder, so a test run no longer leaves `rel-config-dir-for-test` in the repo root.
