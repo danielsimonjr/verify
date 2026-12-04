@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `models.yaml` at the package root: the one place that names the verifier lanes, the benchmark judges and the
+  Ollama address. `VERIHARNESS_MODELS_FILE` names another file (a blank value counts as absent). The reader is
+  `harness/models-file.ts` (package `yaml`, pinned to 2.9.1); `harness/models.ts` holds the lookups.
+
 ### Security
 - The tool-check cache of local models moves from a fixed file in the shared temp folder to a per-user
   folder (`veriharness-<uid>`, mode 0700, or `VERIHARNESS_CACHE_DIR`). The cache is off when the folder

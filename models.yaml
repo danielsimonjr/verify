@@ -1,0 +1,30 @@
+# The models that veriharness uses. This is the only place that names them.
+#
+# A host is a model server or a model service. A role names a model and a host.
+# The environment variable VERIHARNESS_MODELS_FILE gives veriharness another file.
+# The values below are examples of one installation. See README, "Configure the models file".
+schema: 1
+hosts:
+  # The Ollama server that --provider ollama talks to when you set no address.
+  # The variables VERIHARNESS_OLLAMA_BASE_URL and OLLAMA_HOST replace the url.
+  ollama: { provider: ollama, url: "http://127.0.0.1:11434" }
+  # Claude Code. It uses the login that Claude Code holds, so the host has no url.
+  claude-code: { provider: anthropic }
+  # The local litellm proxy that serves Claude on Vertex AI (harness/scripts/litellm_up.sh).
+  # The file harness/pi-home/models.json must name the same url.
+  vertex-proxy: { provider: anthropic, url: "http://127.0.0.1:4180" }
+  # The OpenAI-compatible proxy that serves the judge of the jb benchmark.
+  # The variable JB_JUDGE_API_BASE replaces the url.
+  judge-proxy: { provider: google, url: "http://127.0.0.1:4000/v1" }
+roles:
+  # A role named lane-NAME is the verifier lane NAME. num_ctx is the context window in tokens
+  # that --context-size auto uses, because Claude Code reports no window before a run.
+  lane-fable: { model: "claude-fable-5-1", host: claude-code, num_ctx: 1000000 }
+  lane-opus: { model: "claude-opus-5-5", host: claude-code, num_ctx: 1000000 }
+  lane-haiku: { model: "claude-haiku-5-5", host: claude-code, num_ctx: 1000000 }
+  lane-sonnet: { model: "claude-sonnet-5-5", host: claude-code, num_ctx: 1000000 }
+  # The judge of the wsb benchmark. The files harness/pi-home/models.json and
+  # harness/scripts/litellm.yaml must name the same model.
+  wsb-judge: { model: "claude-opus-4-8", host: vertex-proxy }
+  # The judge of the jb benchmark. The variable JB_JUDGE_MODEL replaces the model.
+  jb-judge: { model: "gemini-3-flash-preview", host: judge-proxy }
