@@ -23,9 +23,10 @@ export function unreachableError(provider: LocalProviderId, baseUrl: string, det
   const hint =
     provider === "ollama"
       ? `Ollama is not reachable at ${baseUrl}. Start it with \`ollama serve\` ` +
-        `(the default address is http://127.0.0.1:11434), then pull a model with \`ollama pull <name>\`.`
+        `(the address comes from VERIHARNESS_OLLAMA_BASE_URL, OLLAMA_HOST or models.yaml), then pull a model with \`ollama pull <name>\`.`
       : `llama-server is not reachable at ${baseUrl}. Start it with ` +
-        `\`llama-server -m <model.gguf> --host 127.0.0.1 --port 8080 --jinja -c 32768\`. ` +
+        `\`llama-server -m <model.gguf> --host <host> --port <port> --jinja -c 32768\`, with the host and port of that address ` +
+        `(it comes from VERIHARNESS_LLAMACPP_BASE_URL, LLAMA_BASE_URL or models.yaml). ` +
         `\`--jinja\` is required for tool calling. Do not pass \`--api-key\`: this harness does not send one.`;
   return new ModelError(provider, "unreachable", `${hint} (${detail})`);
 }

@@ -14,7 +14,7 @@ The task: for each closed row in `TODO.md`, find out if `CHANGELOG.md` records i
 ```
 veriharness batch --items TODO-closed.md --split "heading:^### TODO line (\d+)$" \
   --spec task.md --reference CHANGELOG.md --prompt worker_prompt.md \
-  --provider ollama --model qwen3.5:9b-64k --base-url http://evo-x2:11434 --out work
+  --provider ollama --model qwen3.5:9b-64k --base-url http://ollama.example:11434 --out work
 ```
 
 Each line that matches the regex starts one item. The capture group is the item id. The command
@@ -40,7 +40,7 @@ work/
 ### 2. Run the workers
 
 ```
-veriharness workers work --provider ollama --model qwen3.5:9b-64k --base-url http://evo-x2:11434 --count 3
+veriharness workers work --provider ollama --model qwen3.5:9b-64k --base-url http://ollama.example:11434 --count 3
 ```
 
 Each batch gets the rollouts `r01` to `r03`. Each rollout has `trajectory/agent.jsonl`,

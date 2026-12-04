@@ -106,12 +106,12 @@ describe("local model config", () => {
     const cfg = resolveLocalConfig({
       provider: "ollama",
       model: "custom",
-      baseUrl: "http://10.0.0.8:11434",
+      baseUrl: "http://ollama.example:11434",
       temperature: 0.2,
       contextSize: 32768,
       env: { OLLAMA_HOST: "http://127.0.0.1:1", VERIHARNESS_TEMPERATURE: "0.9" },
     });
-    expect(cfg.baseUrl).toBe("http://10.0.0.8:11434");
+    expect(cfg.baseUrl).toBe("http://ollama.example:11434");
     expect(cfg.temperature).toBe(0.2);
     expect(cfg.contextSize).toBe(32768);
     expect(() => resolveLocalConfig({ provider: "ollama", env: {} })).toThrow(/--model is required/);

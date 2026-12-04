@@ -1,0 +1,38 @@
+# The models that veriharness uses. This is the only place that names them.
+#
+# A host is a model server or a model service. A role names a model and a host.
+# The environment variable VERIHARNESS_MODELS_FILE gives veriharness another file.
+# The values below are examples of one installation. See README, "Configure the models file".
+schema: 1
+hosts:
+  # The Ollama server that --provider ollama talks to when you set no address.
+  # The variables VERIHARNESS_OLLAMA_BASE_URL and OLLAMA_HOST replace the url.
+  ollama: { provider: ollama, url: "http://127.0.0.1:11434" }
+  # The llama-server that --provider llamacpp talks to when you set no address.
+  # The variables VERIHARNESS_LLAMACPP_BASE_URL and LLAMA_BASE_URL replace the url.
+  llamacpp: { provider: openai, url: "http://127.0.0.1:8080" }
+  # Claude Code. It uses the login that Claude Code holds, so the host has no url.
+  claude-code: { provider: anthropic }
+  # The local litellm proxy that serves Claude on Vertex AI (harness/scripts/litellm_up.sh).
+  # The file harness/pi-home/models.json must name the same url.
+  vertex-proxy: { provider: anthropic, url: "http://127.0.0.1:4180" }
+  # The OpenAI-compatible proxy that serves the judge of the jb benchmark.
+  # The variable JB_JUDGE_API_BASE replaces the url.
+  judge-proxy: { provider: google, url: "http://127.0.0.1:4000/v1" }
+  # The proxy that the wb benchmark starts for its judge. It has its own address, so the host has no url.
+  wb-proxy: { provider: google }
+roles:
+  # A role named lane-NAME is the verifier lane NAME. context_window is the context window of the model
+  # in tokens. --context-size auto uses it, because Claude Code reports no window before a run.
+  lane-fable: { model: "claude-fable-5-1", host: claude-code, context_window: 1000000 }
+  lane-opus: { model: "claude-opus-5-5", host: claude-code, context_window: 1000000 }
+  lane-haiku: { model: "claude-haiku-5-5", host: claude-code, context_window: 1000000 }
+  lane-sonnet: { model: "claude-sonnet-5-5", host: claude-code, context_window: 1000000 }
+  # The judge of the wsb benchmark. The files harness/pi-home/models.json and
+  # harness/scripts/litellm.yaml must name the same model.
+  wsb-judge: { model: "claude-opus-4-8", host: vertex-proxy }
+  # The judge of the jb benchmark. The variable JB_JUDGE_MODEL replaces the model.
+  jb-judge: { model: "gemini-3-flash-preview", host: judge-proxy }
+  # The judge of the wb benchmark, as the slug of a model config that the benchmark ships
+  # (harness/benchmarks/wb/models/vertex).
+  wb-judge: { model: "vertex/gemini-3.5-flash", host: wb-proxy }

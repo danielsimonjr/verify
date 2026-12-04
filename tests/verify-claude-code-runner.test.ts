@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import * as config from "../harness/config.ts";
+import { clearModelsCache, lanes } from "../harness/models.ts";
 import { flagsForLane, main } from "../harness/runner.ts";
 import { addTask, captureStderr, makeSandbox, type Sandbox } from "./fixtures/verify-runner/sandbox.ts";
 
@@ -20,6 +21,7 @@ const stubDriver = (sleepMs: number) => (ws: string, flags: string[]) => [proces
 interface Launch {
   startedAt: number;
   flags: string[];
+  modelsFile: string | null;
 }
 const launchOf = (cell: string, key: string): Launch => JSON.parse(readFileSync(join(sb.runsDir, "run", cell, key, "launch.json"), "utf8"));
 
@@ -77,10 +79,10 @@ function peak(cell: string, keys: string[]): number {
 
 describe("the Claude Code lanes", () => {
   test("every lane names a full model id, so a run does not move with an alias", () => {
-    expect(config.LANES.fable).toEqual(["--provider", "claude-code", "--model", "claude-fable-5-1"]);
-    expect(config.LANES.opus).toEqual(["--provider", "claude-code", "--model", "claude-opus-5-5"]);
-    expect(config.LANES.haiku).toEqual(["--provider", "claude-code", "--model", "claude-haiku-5-5"]);
-    expect(config.LANES.sonnet).toEqual(["--provider", "claude-code", "--model", "claude-sonnet-5-5"]);
+    expect(lanes().fable).toEqual(["--provider", "claude-code", "--model", "claude-fable-5-1"]);
+    expect(lanes().opus).toEqual(["--provider", "claude-code", "--model", "claude-opus-5-5"]);
+    expect(lanes().haiku).toEqual(["--provider", "claude-code", "--model", "claude-haiku-5-5"]);
+    expect(lanes().sonnet).toEqual(["--provider", "claude-code", "--model", "claude-sonnet-5-5"]);
     expect(flagsForLane("haiku", ["--contract", "artifact"])).toEqual([
       "--provider",
       "claude-code",
@@ -92,8 +94,8 @@ describe("the Claude Code lanes", () => {
   });
 
   test("the four lanes are fable, opus, haiku and sonnet, and each runs Claude Code", () => {
-    expect(Object.keys(config.LANES)).toEqual(["fable", "opus", "haiku", "sonnet"]);
-    for (const flags of Object.values(config.LANES)) expect(flags.slice(0, 2)).toEqual(["--provider", "claude-code"]);
+    expect(Object.keys(lanes())).toEqual(["fable", "opus", "haiku", "sonnet"]);
+    for (const flags of Object.values(lanes())) expect(flags.slice(0, 2)).toEqual(["--provider", "claude-code"]);
   });
 
   test("a cell on the haiku lane gives its driver the provider, the model and --env none", async () => {
@@ -135,17 +137,65 @@ describe("the Claude Code lanes", () => {
 
 });
 
+describe("the models file reaches the runner and its drivers", () => {
+  const FILE = [
+    "schema: 1",
+    "hosts:",
+    "  hosted: { provider: anthropic }",
+    "roles:",
+    "  lane-opus: { model: custom-model-o, host: hosted, context_window: 1000 }",
+    "",
+  ].join(String.fromCharCode(10));
+
+  test("a lane model of another file reaches the driver flags, and the driver inherits the absolute path", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "veriharness-runner-models-"));
+    try {
+      writeFileSync(join(dir, "m.yaml"), FILE);
+      const before = process.cwd();
+      process.chdir(dir);
+      try {
+        const { code } = await run("sb2:opus", ["t1"], ["--env", "none"], { env: { VERIHARNESS_MODELS_FILE: "m.yaml" } });
+        expect(code).toBe(0);
+      } finally {
+        process.chdir(before);
+      }
+      const { flags, modelsFile } = launchOf("sb2_opus", "t1");
+      expect(flags).toContain("custom-model-o");
+      expect(modelsFile).toBe(resolve(dir, "m.yaml"));
+    } finally {
+      clearModelsCache();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a file that lacks the lane of a pool is an error that names the pool, the lane and the path", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "veriharness-runner-models-"));
+    try {
+      const path = join(dir, "m.yaml");
+      writeFileSync(path, FILE);
+      const { code, stderr } = await run("sb2:flash", ["t1"], ["--env", "none"], { env: { VERIHARNESS_MODELS_FILE: path } });
+      expect(code).toBe(2);
+      expect(stderr).toContain("flash");
+      expect(stderr).toContain("fable");
+      expect(stderr).toContain(path);
+    } finally {
+      clearModelsCache();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("--env none applies to every cell, and the runner warns about the cells that lose the jail", () => {
   test("a pi cell next to a Claude Code cell is named in a warning", async () => {
     addTask(sb.dataDir, "sb2", "flash", "t1");
     // No shipped lane runs pi, so the test makes the fable lane (which checks the flash pool) a pi lane for this one run.
-    const shipped = config.LANES.fable;
-    config.LANES.fable = ["--provider", "ollama", "--model", "qwen"];
+    const shipped = lanes().fable;
+    lanes().fable = ["--provider", "ollama", "--model", "qwen"];
     let result;
     try {
       result = await run("sb2:haiku", ["t1"], ["--cells", "sb2:flash", "--env", "none"]);
     } finally {
-      config.LANES.fable = shipped;
+      lanes().fable = shipped;
     }
     const { code, stderr } = result;
     expect(code).toBe(0);

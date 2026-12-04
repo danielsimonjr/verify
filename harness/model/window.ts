@@ -15,12 +15,12 @@
 /**
  * The context window a model runs with, and where that number came from. A local server decides its
  * own window (a loaded Ollama model, then `num_ctx`; llama.cpp's `n_ctx`). Claude Code reports none
- * before a run, so its window comes from CLAUDE_CODE_WINDOWS. An explicit number wins once the server
+ * before a run, so its window comes from the lane roles of models.yaml. An explicit number wins once the server
  * confirms it can hold it.
  */
 
 import { isClaudeCodeProvider } from "../claude/provider.js";
-import { CLAUDE_CODE_WINDOWS, claudeCodeWindow } from "../config.js";
+import { claudeCodeModels, claudeCodeWindow } from "../models.js";
 import { createBackend, resolveLocalConfig, type BackendDeps, type ContextSize } from "./config.js";
 import { enforceContext } from "./prepare.js";
 import type { ModelIdentity } from "./types.js";
@@ -63,7 +63,7 @@ export async function resolveWindow(m: WindowModel, deps: BackendDeps = {}): Pro
 function tableWindow(m: WindowModel): ResolvedWindow {
   const window = claudeCodeWindow(m.model);
   if (window === undefined) {
-    const known = Object.keys(CLAUDE_CODE_WINDOWS).join(", ");
+    const known = claudeCodeModels().join(", ");
     throw new Error(`no context window is known for Claude model '${m.model}' (known: ${known}); pass a number`);
   }
   if (typeof m.contextSize === "number") {

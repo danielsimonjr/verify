@@ -69,7 +69,7 @@ roles, or use two servers:
 
 ```bash
 --role checker=ollama:qwen3.5:9b --role challenger=ollama:qwen2.5-coder:7b \
-  --role-base-url challenger=http://192.168.1.169:11434
+  --role-base-url challenger=http://ollama.example:11434
 ```
 
 ## Records

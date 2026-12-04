@@ -28,6 +28,7 @@ import {
   rmrf,
   SymlinkError,
 } from "../fsutil.js";
+import { judgeModel, wbJudgeEnv } from "../models.js";
 import type { GradeResult } from "./index.js";
 
 const WB_PY = join(HARNESS_DIR, "grade", "wb.py");
@@ -42,7 +43,6 @@ const DS_NAME: Record<string, string> = {
   web: "wb-bench-web-v1.0",
 };
 const GRADER = "wb/CompositeVerifier";
-const JUDGE_SLUG = "vertex/gemini-3.5-flash";
 const JUDGE_DOMAINS = new Set(["office", "web"]);
 const DRIVER_TIMEOUT = 4_200_000;
 
@@ -165,9 +165,9 @@ async function proxyUrl(): Promise<string> {
       "workbuddy_bench.runner.proxy_config",
       "--judge-only",
       "--judge-slug",
-      JUDGE_SLUG,
+      judgeModel("wb-judge"),
       "--judge-model-config",
-      join(WB, "configs", "models", `${JUDGE_SLUG}.yaml`),
+      join(WB, "configs", "models", `${judgeModel("wb-judge")}.yaml`),
       "--shared",
       cfg,
       "--port",
@@ -268,7 +268,8 @@ export async function grade(
     try {
       p = spawnSync(cmd[0], cmd.slice(1), {
         encoding: "utf8",
-        env: wbEnv(),
+        // The Python driver reads the judge slug from the variable (the role wb-judge of models.yaml).
+        env: { ...wbEnv(), ...wbJudgeEnv() },
         cwd: WB,
         timeout: DRIVER_TIMEOUT,
       });

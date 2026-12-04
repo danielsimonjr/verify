@@ -29,8 +29,8 @@ What runs (all upstream code, nothing re-implemented):
     what a trial's verifier phase does: upload tests, regenerate agent.patch, run the rule script
     (verifier.py / pytest), the office host-side rubric LLM judge, or the web in-container
     rule+LLM/VLM+agent stages, then write verifier/{score.json,reward.json,llm_judge.json};
-  * the LLM route is the benchmark's own proxy (workbuddy_bench.proxy, slug
-    vertex/gemini-3.5-flash -> the benchmark's litellm endpoint, injecting the model's params exactly as the
+  * the LLM route is the benchmark's own proxy (workbuddy_bench.proxy, the judge slug from the
+    variable VH_WB_JUDGE_SLUG (role wb-judge of models.yaml) -> the benchmark's litellm endpoint, injecting the model's params exactly as the
     archived runs did), started once per process on a free port with its config/logs in
     /var/tmp/vh_wb_proxy_*; code tasks have no judge (bench default disabled) and get no route.
 
@@ -73,9 +73,17 @@ DS_NAME = {
     "web": "wb-bench-web-v1.0",
 }
 GRADER = "wb/CompositeVerifier"
-JUDGE_SLUG = (
-    "vertex/gemini-3.5-flash"  # configs/models/vertex/gemini-3.5-flash.yaml
-)
+
+
+def _judge_slug() -> str:
+  """The judge slug: the variable VH_WB_JUDGE_SLUG, which the TypeScript caller sets from the role
+  wb-judge of models.yaml. A missing or blank variable is an error."""
+  slug = os.environ.get("VH_WB_JUDGE_SLUG", "").strip()
+  if not slug:
+    raise RuntimeError("VH_WB_JUDGE_SLUG is not set; the caller sets it from the role wb-judge of models.yaml")
+  return slug
+
+
 JUDGE_DOMAINS = ("office", "web")  # code: llm_judge disabled (configs/bench)
 VERIFIER_USER = {
     "code": "dev",
@@ -194,9 +202,9 @@ def _proxy_url() -> str:
             "workbuddy_bench.runner.proxy_config",
             "--judge-only",
             "--judge-slug",
-            JUDGE_SLUG,
+            _judge_slug(),
             "--judge-model-config",
-            str(WB / "configs" / "models" / f"{JUDGE_SLUG}.yaml"),
+            str(WB / "configs" / "models" / f"{_judge_slug()}.yaml"),
             "--shared",
             str(cfg),
             "--port",
@@ -551,8 +559,8 @@ def _driver(a) -> dict:
     verifier_env.update(
         {
             "WORKBUDDY_VERIFIER_LLM_BASE_URL": a.proxy_url.rstrip("/") + "/v1",
-            "WORKBUDDY_VERIFIER_LLM_API_KEY": JUDGE_SLUG,
-            "WORKBUDDY_VERIFIER_LLM_MODEL": JUDGE_SLUG,
+            "WORKBUDDY_VERIFIER_LLM_API_KEY": _judge_slug(),
+            "WORKBUDDY_VERIFIER_LLM_MODEL": _judge_slug(),
         }
     )
   ver = NS(

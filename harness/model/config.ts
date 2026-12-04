@@ -17,10 +17,9 @@ import { LlamaCppBackend } from "./llamacpp.js";
 import { MIN_CONTEXT_WINDOW } from "./messages.js";
 import { OllamaBackend } from "./ollama.js";
 import type { LocalProviderId, ModelBackend } from "./types.js";
+import { llamacppBaseUrl, ollamaBaseUrl } from "../models.js";
 import { normalizeBaseUrl } from "./url.js";
 
-export const DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434";
-export const DEFAULT_LLAMACPP_BASE_URL = "http://127.0.0.1:8080";
 export const DEFAULT_TIMEOUT_MS = 180_000;
 export const DEFAULT_RETRIES = 2;
 /** Placeholder pi stores so a keyless local server still appears selectable. Never sent by this client. */
@@ -153,16 +152,16 @@ export function resolveLocalConfig(input: LocalModelInput): LocalModelConfig {
       input.frequencyPenalty ??
       optionalNumber(env.VERIHARNESS_FREQUENCY_PENALTY, "VERIHARNESS_FREQUENCY_PENALTY") ??
       input.defaults?.frequencyPenalty,
-    maxTokens: positiveInteger(
-      input.maxTokens ?? optionalNumber(env.VERIHARNESS_MAX_TOKENS, "VERIHARNESS_MAX_TOKENS"),
-      "max tokens",
-    ),
-    contextSize: positiveInteger(
+    maxTokens:
+      input.maxTokens !== undefined
+        ? positiveInteger(input.maxTokens, "max tokens")
+        : checkedVariable(env, "VERIHARNESS_MAX_TOKENS", (n) => positiveInteger(n, "max tokens")),
+    contextSize:
       input.contextSize === "auto"
         ? undefined
-        : (input.contextSize ?? optionalNumber(env.VERIHARNESS_CONTEXT_SIZE, "VERIHARNESS_CONTEXT_SIZE")),
-      "context size",
-    ),
+        : input.contextSize !== undefined
+          ? positiveInteger(input.contextSize, "context size")
+          : checkedVariable(env, "VERIHARNESS_CONTEXT_SIZE", (n) => positiveInteger(n, "context size")),
     timeoutMs: input.timeoutMs === undefined ? timeoutFromEnv(env) : positiveTimeout(input.timeoutMs),
     retries: input.retries === undefined ? retriesFromEnv(env) : nonNegativeInteger(input.retries, "retries"),
   };
@@ -191,13 +190,11 @@ function apiRoot(baseUrl: string): string {
 
 function baseUrlFromEnv(provider: LocalProviderId, env: NodeJS.ProcessEnv): string {
   if (provider === "ollama") {
-    return (
-      env.VERIHARNESS_OLLAMA_BASE_URL ||
-      env.OLLAMA_HOST ||
-      DEFAULT_OLLAMA_BASE_URL
-    );
+    // VERIHARNESS_OLLAMA_BASE_URL, then OLLAMA_HOST, then the host `ollama` of models.yaml.
+    return ollamaBaseUrl(env);
   }
-  return env.VERIHARNESS_LLAMACPP_BASE_URL || env.LLAMA_BASE_URL || DEFAULT_LLAMACPP_BASE_URL;
+  // VERIHARNESS_LLAMACPP_BASE_URL, then LLAMA_BASE_URL, then the host `llamacpp` of models.yaml.
+  return llamacppBaseUrl(env);
 }
 
 function optionalNumber(raw: string | undefined, name: string): number | undefined {
@@ -205,6 +202,24 @@ function optionalNumber(raw: string | undefined, name: string): number | undefin
   const n = Number(raw);
   if (!Number.isFinite(n)) throw new Error(`invalid ${name} '${raw}'`);
   return n;
+}
+
+/**
+ * The number in the variable `name`, checked by `check`, or undefined when the variable is absent or blank.
+ * An invalid value is an error that names the variable and the value.
+ */
+function checkedVariable(
+  env: NodeJS.ProcessEnv,
+  name: string,
+  check: (n: number) => number | undefined,
+): number | undefined {
+  const n = optionalNumber(env[name], name);
+  if (n === undefined) return undefined;
+  try {
+    return check(n);
+  } catch (err) {
+    throw new Error(`${name} '${env[name]}': ${(err as Error).message}`);
+  }
 }
 
 function positiveInteger(value: number | undefined, name: string): number | undefined {
@@ -238,15 +253,14 @@ export function secondsToMs(seconds: number, name: string): number {
 }
 
 function timeoutFromEnv(env: NodeJS.ProcessEnv): number {
-  const seconds = optionalNumber(env.VERIHARNESS_MODEL_TIMEOUT, "VERIHARNESS_MODEL_TIMEOUT");
-  if (seconds === undefined) return DEFAULT_TIMEOUT_MS;
-  if (seconds <= 0) throw new Error("VERIHARNESS_MODEL_TIMEOUT must be positive");
-  return secondsToMs(seconds, "VERIHARNESS_MODEL_TIMEOUT");
+  const ms = checkedVariable(env, "VERIHARNESS_MODEL_TIMEOUT", (seconds) => {
+    if (seconds <= 0) throw new Error("the timeout must be positive");
+    return secondsToMs(seconds, "the timeout");
+  });
+  return ms === undefined ? DEFAULT_TIMEOUT_MS : ms;
 }
 
 function retriesFromEnv(env: NodeJS.ProcessEnv): number {
-  const n = optionalNumber(env.VERIHARNESS_MODEL_RETRIES, "VERIHARNESS_MODEL_RETRIES");
-  if (n === undefined) return DEFAULT_RETRIES;
-  if (!Number.isInteger(n) || n < 0) throw new Error("VERIHARNESS_MODEL_RETRIES must be a non-negative integer");
-  return n;
+  const n = checkedVariable(env, "VERIHARNESS_MODEL_RETRIES", (v) => nonNegativeInteger(v, "retries"));
+  return n === undefined ? DEFAULT_RETRIES : n;
 }

@@ -28,7 +28,7 @@ bun harness/cli.ts model-check --provider ollama --model qwen2.5-coder:7b
 bun harness/cli.ts driver path/to/task --provider ollama --model qwen2.5-coder:7b --env none
 ```
 
-The default base URL is `http://127.0.0.1:11434`. Override it with `--base-url` or `VERIHARNESS_OLLAMA_BASE_URL`. `OLLAMA_HOST` is also honoured (`127.0.0.1:11434` or a full URL). A bind address of `0.0.0.0` is rewritten to `127.0.0.1` for the client.
+The default base URL is the `url` of the host `ollama` in `models.yaml` (the shipped file has `http://127.0.0.1:11434`). Override it with `--base-url` or `VERIHARNESS_OLLAMA_BASE_URL`. `OLLAMA_HOST` is also honoured (`127.0.0.1:11434` or a full URL). A bind address of `0.0.0.0` is rewritten to `127.0.0.1` for the client.
 
 The harness probes Ollama's native API (`/api/tags`, `/api/show`, `/api/ps`, `/api/chat`). pi then calls the OpenAI-compatible API at `<base>/v1`, which is what the agent loop speaks. A model that is not pulled fails with `ollama pull <name>` rather than a generic connection error.
 
@@ -69,7 +69,7 @@ Ollama's OpenAI endpoint, which is what pi calls, uses that configured context r
 context: checker=ollama:qwen3.5:9b-64k window=65536 source=loaded
 ```
 
-The source is `loaded` (from `GET /api/ps`), `num_ctx` (from `ollama show`), `n_ctx` (llama.cpp), `table` (a Claude Code model, from the table in `harness/config.ts`) or `explicit` (a number you passed). `model-check` reports the same two values as `window` and `windowSource`.
+The source is `loaded` (from `GET /api/ps`), `num_ctx` (from `ollama show`), `n_ctx` (llama.cpp), `table` (a Claude Code model, from the `context_window` of its lane role in `models.yaml`) or `explicit` (a number you passed). `model-check` reports the same two values as `window` and `windowSource`.
 
 A tag can be re-created under the same name with other weights, so the line also names the build when the server lists it:
 
@@ -92,7 +92,7 @@ context: checker asks 8192, the server runs qwen3.5:9b-64k at 65536; a client th
 | Flag | Environment | Meaning |
 | --- | --- | --- |
 | `--model` | | Model name (`qwen2.5-coder:7b`). Required. `name` matches `name:latest`. |
-| `--base-url` | `VERIHARNESS_OLLAMA_BASE_URL`, then `OLLAMA_HOST` | Server root. Default `http://127.0.0.1:11434`. |
+| `--base-url` | `VERIHARNESS_OLLAMA_BASE_URL`, then `OLLAMA_HOST` | Server root. Default: the host `ollama` of `models.yaml`. |
 | `--temperature` | `VERIHARNESS_TEMPERATURE` | Sampling temperature. Omitted unless set, so the model's own default stands. `0.2` is a reasonable verifier setting. |
 | `--frequency-penalty` | `VERIHARNESS_FREQUENCY_PENALTY` | OpenAI `frequency_penalty`: a token is less likely each time it was already written. Omitted unless set. Ollama applies it on `/v1`; `presence_penalty` is not used, because a request with it gave the same text as one without it. |
 | `--top-p` | `VERIHARNESS_TOP_P` | Nucleus sampling. |
@@ -113,7 +113,7 @@ A local model can take some roles while a hosted model takes the others, for exa
 
 ## llama.cpp
 
-Use `llama-server` from a current llama.cpp build. The harness speaks its OpenAI-compatible HTTP API. The default address is `http://127.0.0.1:8080`.
+Use `llama-server` from a current llama.cpp build. The harness speaks its OpenAI-compatible HTTP API. The default address is the `url` of the host `llamacpp` in `models.yaml` (the shipped file has `http://127.0.0.1:8080`).
 
 Single model:
 
@@ -139,7 +139,7 @@ bun harness/cli.ts driver path/to/task --provider llamacpp --model model.gguf \
   --base-url http://127.0.0.1:8080 --env none
 ```
 
-`--provider llama.cpp` and `--provider llama-cpp` are the same backend. The base URL is `--base-url`, then `VERIHARNESS_LLAMACPP_BASE_URL`, then `LLAMA_BASE_URL`, then `http://127.0.0.1:8080`. A URL that already ends in `/v1` is accepted.
+`--provider llama.cpp` and `--provider llama-cpp` are the same backend. The base URL is `--base-url`, then `VERIHARNESS_LLAMACPP_BASE_URL`, then `LLAMA_BASE_URL`, then the host `llamacpp` of `models.yaml`. A URL that already ends in `/v1` is accepted.
 
 Temperature, top-p, max tokens and the request timeout are the same flags as Ollama.
 

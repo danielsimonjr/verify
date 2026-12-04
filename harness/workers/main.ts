@@ -24,7 +24,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync 
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { USAGE_LIMIT_EXIT, claudeTools, isClaudeCodeProvider } from "../claude/provider.js";
-import { DEFAULT_LANE_MAX, LANES, claudeCodeWindow } from "../config.js";
+import { DEFAULT_LANE_MAX } from "../config.js";
+import { claudeCodeWindow, lanes } from "../models.js";
 import { canonicalLocalProvider, parseContextSize, resolveLocalConfig, WORKER_SAMPLING, type BackendDeps } from "../model/config.js";
 import { prepareLocalProvider } from "../model/prepare.js";
 import type { PiProviderRecord } from "../model/pi.js";
@@ -171,7 +172,7 @@ function isComplete(batchDir: string, rollout: string): boolean {
 
 /** The lane cap of a Claude Code model: the lane whose `--model` it is, else 2. */
 function laneCap(model: string): number {
-  for (const [lane, flags] of Object.entries(LANES)) {
+  for (const [lane, flags] of Object.entries(lanes())) {
     if (flags[flags.indexOf("--model") + 1] === model) return DEFAULT_LANE_MAX[lane] ?? 2;
   }
   return 2;

@@ -2,7 +2,7 @@
 //
 //   node stub-lane-driver.mjs <ws> <sleep-ms> <flags-json>
 //
-// It records the flags the runner gave the driver and when it started, waits, and then does what the
+// It records the flags the runner gave the driver, the models file variable it inherited, and when it started, waits, and then does what the
 // environment says for this task (the task key is the name of the workspace directory):
 //
 //   STUB_LIMIT_KEYS  comma-separated task keys that end on a usage limit: exit code 75, no finish.json
@@ -16,7 +16,7 @@ const [ws, sleepMs, flagsJson] = process.argv.slice(2);
 const key = basename(ws);
 const listed = (name) => (process.env[name] ?? "").split(",").filter(Boolean);
 
-writeFileSync(join(ws, "launch.json"), JSON.stringify({ startedAt: Date.now(), flags: JSON.parse(flagsJson) }));
+writeFileSync(join(ws, "launch.json"), JSON.stringify({ startedAt: Date.now(), flags: JSON.parse(flagsJson), modelsFile: process.env.VERIHARNESS_MODELS_FILE ?? null }));
 setTimeout(() => {
   if (listed("STUB_LIMIT_KEYS").includes(key)) process.exit(75);
   if (listed("STUB_FAIL_KEYS").includes(key)) process.exit(1);

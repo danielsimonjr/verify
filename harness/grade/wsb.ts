@@ -29,12 +29,13 @@ import {
   SymlinkError,
   writeText,
 } from "../fsutil.js";
+import { judgeModel } from "../models.js";
 import { isView } from "../views.js";
 import type { GradeResult } from "./index.js";
 
 const WSB = join(benchRoot(), "benchmarks", "wsb_lite", "official", "evaluation");
 const TASKS = join(WSB, "tasks");
-const MODEL = "claude-opus-4-8";
+const MODEL = judgeModel("wsb-judge");
 const GRADER = "wsb/agent_as_a_judge";
 
 const uid = (): number => process.getuid?.() ?? 0;

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { ollamaBaseUrl } from "../harness/models.ts";
 import { ROLES, parseRoleOptions, resolveRoles, roleKey, sharedServerWarnings, type RoleModel } from "../harness/roles.ts";
 
 describe("parseRoleOptions", () => {
@@ -22,11 +23,11 @@ describe("parseRoleOptions", () => {
   test("a base URL and a context size attach to a role that names its model", () => {
     const r = parseRoleOptions(
       ["checker=ollama:qwen3.5:9b"],
-      ["checker=http://192.168.1.169:11434"],
+      ["checker=http://ollama.example:11434"],
       ["checker=32768"],
     );
     expect(r).toEqual({
-      checker: { provider: "ollama", model: "qwen3.5:9b", baseUrl: "http://192.168.1.169:11434", contextSize: 32768 },
+      checker: { provider: "ollama", model: "qwen3.5:9b", baseUrl: "http://ollama.example:11434", contextSize: 32768 },
     });
   });
 
@@ -116,7 +117,7 @@ describe("sharedServerWarnings", () => {
     expect(w).toHaveLength(1);
     expect(w[0]).toContain("checker");
     expect(w[0]).toContain("challenger");
-    expect(w[0]).toContain("http://127.0.0.1:11434");
+    expect(w[0]).toContain(ollamaBaseUrl());
   });
 
   test("one model with two context sizes on one server: a warning too (the server reloads it)", () => {
@@ -137,7 +138,7 @@ describe("sharedServerWarnings", () => {
     expect(
       sharedServerWarnings({
         checker: { provider: "ollama", model: "a" },
-        challenger: { provider: "ollama", model: "b", baseUrl: "http://192.168.1.169:11434" },
+        challenger: { provider: "ollama", model: "b", baseUrl: "http://ollama.example:11434" },
         reviewer: cc,
         fixer: cc,
       }),

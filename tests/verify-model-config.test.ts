@@ -22,6 +22,31 @@ async function runCli(argv: string[]): Promise<{ code: number; stderr: string }>
   }
 }
 
+describe("an invalid numeric variable is an error that names the variable and the value", () => {
+  const base = { provider: "ollama", model: "q", env: {} };
+
+  test("each numeric variable", () => {
+    const cases: [string, string[]][] = [
+      ["VERIHARNESS_CONTEXT_SIZE", ["0", "-1", "1.5", "abc"]],
+      ["VERIHARNESS_MAX_TOKENS", ["0", "-1", "1.5", "abc"]],
+      ["VERIHARNESS_MODEL_TIMEOUT", ["0", "-1", "abc", "0.0001"]],
+      ["VERIHARNESS_MODEL_RETRIES", ["-1", "1.5", "abc"]],
+    ];
+    for (const [name, values] of cases) {
+      for (const value of values) {
+        let message = "";
+        try {
+          resolveLocalConfig({ ...base, env: { [name]: value } });
+        } catch (err) {
+          message = (err as Error).message;
+        }
+        expect(message, `${name}=${value}`).toContain(name);
+        expect(message, `${name}=${value}`).toContain(`'${value}'`);
+      }
+    }
+  });
+});
+
 describe("config boundary rejects unusable numbers [4178394554]", () => {
   const base = { provider: "ollama", model: "q", env: {} };
 
@@ -61,7 +86,7 @@ describe("config boundary rejects unusable numbers [4178394554]", () => {
     expect(() => resolveLocalConfig({ ...base, timeoutMs: 0.5 })).toThrow(/request timeout must be positive and a whole number/);
     expect(() => resolveLocalConfig({ ...base, timeoutMs: 1.5 })).toThrow(/request timeout must be positive and a whole number/);
     expect(() => resolveLocalConfig({ ...base, env: { VERIHARNESS_MODEL_TIMEOUT: "0.0001" } })).toThrow(
-      /VERIHARNESS_MODEL_TIMEOUT must be at least 0.001/,
+      /VERIHARNESS_MODEL_TIMEOUT '0.0001': .*must be at least 0.001/,
     );
     expect(resolveLocalConfig({ ...base, env: { VERIHARNESS_MODEL_TIMEOUT: "0.5" } }).timeoutMs).toBe(500);
     expect(resolveLocalConfig({ ...base, env: { VERIHARNESS_MODEL_TIMEOUT: "1.001" } }).timeoutMs).toBe(1001);

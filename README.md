@@ -53,6 +53,7 @@ these numbers is released (see [Data](#data)).
 - [How it works](#how-it-works)
 - [Repository layout](#repository-layout)
 - [Setup](#setup)
+- [The models file](#the-models-file)
 - [Local models](#local-models)
 - [Claude Code as the verifier](#claude-code-as-the-verifier)
 - [A model for each role](#a-model-for-each-role)
@@ -127,7 +128,9 @@ harness/
   driver.ts        one task: the four turns above
   runner.ts        many tasks: global work pool with per-model and per-benchmark caps; resumable
   score.ts         score a run against the archived pool (selection and final scores)
-  config.ts        locations and model lanes; all host specifics come from the environment
+  config.ts        locations; all host specifics come from the environment
+  models-file.ts   the reader and the check of models.yaml
+  models.ts        what the code reads from models.yaml: lanes, windows, the Ollama address, judges
   model/           local backends (Ollama, llama.cpp): HTTP client, preflight, pi registry, pi tool binaries
   claude/          the Claude Code runtime: turn runner, stream parser, preflight, session environment
   batch/           split an items file into task folders that fit a token budget
@@ -146,6 +149,7 @@ harness/
   scripts/         mount-namespace jail, agent-runtime setup, benchmark setup, local model proxy
   benchmarks/      our grading configuration and credential templates per benchmark
   pi-home/         the agent runtime's model registry (models.json)
+models.yaml        the models and the model servers (see "The models file")
 ```
 
 Development runs the TypeScript sources with [Bun](https://bun.sh). Production compiles them
@@ -162,11 +166,21 @@ Requirements: Linux with unprivileged user namespaces and util-linux `unshare` a
 benchmark checkouts), and Docker for the graders and the optional native
 environments.
 
-```bash
-bun install                          # or: npm install
-pip install -r requirements.txt      # remaining Python bridges and setup helpers
-harness/scripts/setup_pi.sh          # installs the pinned pi agent runtime into harness/vendor/
-```
+1. **Install the dependencies.**
+
+   ```bash
+   bun install                          # or: npm install
+   pip install -r requirements.txt      # remaining Python bridges and setup helpers
+   harness/scripts/setup_pi.sh          # installs the pinned pi agent runtime into harness/vendor/
+   ```
+
+2. **Configure the models file.** The file is `models.yaml` at the package root.
+   - The shipped values are examples of one installation.
+   - Make each role name a model that you can reach. A lane role names a Claude model that your Claude Code login can run.
+   - Set the `url` of the host `ollama` to the address of your Ollama server.
+   - A model that the host does not hold is an error at the first request.
+   - An update of the package overwrites `models.yaml`. To keep your edit, copy the file outside the package folder. Set `VERIHARNESS_MODELS_FILE` to the path of the copy.
+   - The full description is in [The models file](#the-models-file).
 
 Harness commands:
 
@@ -211,9 +225,9 @@ driver options, but no lane uses them.
   export VERTEX_PROJECT=<your-gcp-project>       # and optionally VERTEX_LOCATION
   ```
 
-* **Local models** (`ollama`, `llamacpp`): no API key. Ollama defaults to
-  `http://127.0.0.1:11434`; llama.cpp's `llama-server` defaults to
-  `http://127.0.0.1:8080`. The harness checks that the server is up, the model
+* **Local models** (`ollama`, `llamacpp`): no API key. The Ollama address comes from
+  the host `ollama` of `models.yaml`; the address of llama.cpp's `llama-server` comes
+  from the host `llamacpp` of `models.yaml`. The harness checks that the server is up, the model
   is pulled or loaded, and tool calling works, then points pi at that server's
   OpenAI-compatible endpoint. Setup, context length and the failure messages
   are in [docs/local-models.md](docs/local-models.md).
@@ -224,7 +238,7 @@ driver options, but no lane uses them.
   bun harness/cli.ts driver <task-dir> --provider llamacpp --model model.gguf --env none
   ```
 
-* **Claude Code** (all four lanes: `fable` is `claude-fable-5-1`, `opus` is `claude-opus-5-5`, `haiku` is `claude-haiku-5-5`, `sonnet` is `claude-sonnet-5-5`): the `claude` command-line program,
+* **Claude Code** (all four lanes: `fable`, `opus`, `haiku` and `sonnet`; `models.yaml` names the model of each): the `claude` command-line program,
   signed in on the host, runs each turn. No pi runtime and no API key are
   needed. See [Claude Code as the verifier](#claude-code-as-the-verifier).
 
@@ -243,8 +257,10 @@ Host-specific locations are environment variables (see `harness/config.ts`):
 | `VERIHARNESS_TMP`                                             | staging directory for the graders' containers (bind-mounted, so a real directory) | `/var/tmp`, or the operating system's temporary directory when `/var/tmp` does not exist |
 | `VERIHARNESS_WB_INDEX`                                        | index of archived WorkBuddy run directories (materialize only)                    | `<bench root>/benchmarks/workbuddy/wb_index.json` |
 | `VERIHARNESS_IMAGE_<BENCH>`, `VERIHARNESS_IMAGE_SB2_GRADER` | image overrides (see "Native environments" and`harness/grade/sb2.ts`)           | per bench                                           |
-| `VERIHARNESS_OLLAMA_BASE_URL`, `OLLAMA_HOST`                | Ollama server                                                                     | `http://127.0.0.1:11434`                            |
-| `VERIHARNESS_LLAMACPP_BASE_URL`, `LLAMA_BASE_URL`           | llama-server                                                                      | `http://127.0.0.1:8080`                             |
+| `VERIHARNESS_MODELS_FILE`                                   | the path of the models file (a blank value counts as unset)                       | `models.yaml` at the package root                   |
+| `VERIHARNESS_OLLAMA_BASE_URL`, `OLLAMA_HOST`                | Ollama server                                                                     | the host `ollama` of the models file                |
+| `JB_JUDGE_MODEL`, `JB_JUDGE_API_BASE`                       | the judge of the jb benchmark                                                     | the role `jb-judge` of the models file              |
+| `VERIHARNESS_LLAMACPP_BASE_URL`, `LLAMA_BASE_URL`           | llama-server                                                                      | the host `llamacpp` of the models file                             |
 | `VERIHARNESS_TEMPERATURE`, `VERIHARNESS_TOP_P`, `VERIHARNESS_MAX_TOKENS`, `VERIHARNESS_CONTEXT_SIZE` | local-model request options                                            | unset (the server must advertise a context window above 4096) |
 | `VERIHARNESS_MODEL_TIMEOUT`                                 | preflight HTTP timeout, seconds                                                   | `180`                                               |
 | `VERIHARNESS_CLAUDE_BIN`                                    | the `claude` program for `--provider claude-code` (`--claude-bin` overrides it)   | `claude` from `PATH`                                |
@@ -254,6 +270,32 @@ APEX world archives and the WorkBuddy task repositories with their image
 markers. The materializers link into it, grading and native mode read it, and
 the jail exposes it read-only. It is produced together with the pools and is
 not part of this repository.
+
+## The models file
+
+The file `models.yaml` names every model, and every model server that has no variable, that the code uses by default. No source file holds a model name or an address of the Ollama server.
+
+```yaml
+schema: 1
+hosts:
+  ollama: { provider: ollama, url: "http://127.0.0.1:11434" }
+  claude-code: { provider: anthropic }
+  llamacpp: { provider: openai, url: "http://127.0.0.1:8080" }
+  judge-proxy: { provider: google, url: "http://127.0.0.1:4000/v1" }
+roles:
+  lane-opus: { model: "claude-opus-5-5", host: claude-code, context_window: 1000000 }
+  jb-judge: { model: "gemini-3-flash-preview", host: judge-proxy }
+```
+
+- A host has a `provider` (`ollama`, `anthropic`, `openai` or `google`). A host of the provider `ollama` has an `http` or `https` `url`.
+- A role has a `model` and the name of a `host`. A role of an `ollama` host has `num_ctx`, the context length that a request sends. A role of any other host has no `num_ctx`: the file check refuses it. It may have `context_window`, the window of its model in tokens.
+- A role named `lane-NAME` is the lane `NAME` of the runner. Its `context_window` is the window that `--context-size auto` uses for a Claude Code model. A lane role without `context_window` is an error that names the role and the file.
+- The roles `wsb-judge`, `jb-judge` and `wb-judge` name the judges of the three benchmarks (`wb-judge` is the slug of a model config that the wb benchmark ships). The files `harness/pi-home/models.json` and `harness/scripts/litellm.yaml` are in the format of other tools. They must name the same model and address as `wsb-judge`. A test checks this.
+- The host `ollama` gives the address of the Ollama server. `VERIHARNESS_OLLAMA_BASE_URL` and then `OLLAMA_HOST` replace it. A blank variable counts as unset.
+- The host `llamacpp` (provider `openai`, with a `url`) gives the address of llama-server. `--base-url`, then `VERIHARNESS_LLAMACPP_BASE_URL`, then `LLAMA_BASE_URL` replace it.
+- A command reads the file once, when it first needs it. A missing or invalid file is an error that names the path. There is no built-in fallback for a model name.
+- The check is strict. An unknown key, a missing field, an anchor, an alias, a tag and a second document each stop the command.
+- `VERIHARNESS_MODELS_FILE` gives the command another file.
 
 ## Local models
 
