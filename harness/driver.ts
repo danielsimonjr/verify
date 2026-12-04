@@ -1712,7 +1712,7 @@ export async function main(argv: string[] = process.argv.slice(2), deps: DriverD
           "[--pi-bin PATH] [--claude-bin PATH] [--role ROLE=PROVIDER:MODEL]... [--role-base-url ROLE=URL]... " +
           "[--role-context-size ROLE=N|auto]...\n" +
           "local providers: --provider ollama (default: the host ollama of models.yaml) or --provider llamacpp " +
-          "(default http://127.0.0.1:8080). Both need --model. No API key.\n" +
+          "(default: the host llamacpp of models.yaml). Both need --model. No API key.\n" +
           "Claude Code: --provider claude-code --model <full model id> --env none. Uses the login Claude Code " +
           "holds (or ANTHROPIC_API_KEY). See docs/claude-code.md.\n" +
           `roles: ${ROLES.join(", ")}. A role with no --role uses --provider and --model; a fixer with no ` +

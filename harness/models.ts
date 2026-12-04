@@ -15,14 +15,17 @@ import {
   resolveModelsPath,
   resolveRole,
   type ModelsFile,
+  type Role,
 } from "./models-file.js";
 
 /** The name of the host that `--provider ollama` uses when no variable gives an address. */
 export const OLLAMA_HOST_NAME = "ollama";
 /** The prefix of the role name of a verifier lane: the role `lane-opus` is the lane `opus`. */
 export const LANE_ROLE_PREFIX = "lane-";
-/** The roles of the two benchmark judges. */
-export type JudgeRole = "wsb-judge" | "jb-judge";
+/** The name of the host that `--provider llamacpp` uses when no flag or variable gives an address. */
+export const LLAMACPP_HOST_NAME = "llamacpp";
+/** The roles of the benchmark judges. */
+export type JudgeRole = "wsb-judge" | "jb-judge" | "wb-judge";
 
 const cache = new Map<string, ModelsFile>();
 const laneCache = new Map<string, Record<string, string[]>>();
@@ -76,10 +79,8 @@ export function lanes(env: NodeJS.ProcessEnv = process.env): Record<string, stri
   const kept = laneCache.get(file.path);
   if (kept) return kept;
   const out: Record<string, string[]> = {};
-  for (const [role, entry] of Object.entries(file.roles)) {
-    if (role.startsWith(LANE_ROLE_PREFIX) && role.length > LANE_ROLE_PREFIX.length) {
-      out[role.slice(LANE_ROLE_PREFIX.length)] = ["--provider", "claude-code", "--model", entry.model];
-    }
+  for (const [role, entry] of laneRoles(file)) {
+    out[role.slice(LANE_ROLE_PREFIX.length)] = ["--provider", "claude-code", "--model", entry.model];
   }
   if (Object.keys(out).length === 0) {
     throw new ModelsFileError(file.path, `the file holds no lane role (a role named ${LANE_ROLE_PREFIX}NAME)`);
@@ -88,22 +89,38 @@ export function lanes(env: NodeJS.ProcessEnv = process.env): Record<string, stri
   return out;
 }
 
+/**
+ * The lane roles of a file, in file order. Each lane role must have a `context_window`: Claude Code
+ * reports no window before a run, so `--context-size auto` reads it from the role.
+ *
+ * @throws ModelsFileError for a lane role with no `context_window`. The error names the role and the path.
+ */
+function laneRoles(file: ModelsFile): [string, Role][] {
+  const out: [string, Role][] = [];
+  for (const [role, entry] of Object.entries(file.roles)) {
+    if (!role.startsWith(LANE_ROLE_PREFIX) || role.length === LANE_ROLE_PREFIX.length) continue;
+    if (entry.context_window === undefined) {
+      throw new ModelsFileError(file.path, `role "${role}": a lane role must have context_window (the window of its model, in tokens)`);
+    }
+    out.push([role, entry]);
+  }
+  return out;
+}
+
 /** The models of the lane roles, in file order. */
 export function claudeCodeModels(env: NodeJS.ProcessEnv = process.env): string[] {
-  const file = loadModels(env);
-  return Object.entries(file.roles)
-    .filter(([role]) => role.startsWith(LANE_ROLE_PREFIX))
-    .map(([, entry]) => entry.model);
+  return laneRoles(loadModels(env)).map(([, entry]) => entry.model);
 }
 
 /**
- * The context window, in tokens, of a Claude Code model: the `num_ctx` of the lane role that names
- * the model. `undefined` when no lane role names it or the role has no `num_ctx`.
+ * The context window, in tokens, of a Claude Code model: the `context_window` of the lane role that
+ * names the model. `undefined` when no lane role names it.
+ *
+ * @throws ModelsFileError when a lane role has no `context_window`.
  */
 export function claudeCodeWindow(model: string, env: NodeJS.ProcessEnv = process.env): number | undefined {
-  const file = loadModels(env);
-  for (const [role, entry] of Object.entries(file.roles)) {
-    if (role.startsWith(LANE_ROLE_PREFIX) && entry.model === model) return entry.num_ctx;
+  for (const [, entry] of laneRoles(loadModels(env))) {
+    if (entry.model === model) return entry.context_window;
   }
   return undefined;
 }
@@ -123,6 +140,22 @@ export function ollamaBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   return host.url;
 }
 
+/**
+ * The address of the llama.cpp server: `VERIHARNESS_LLAMACPP_BASE_URL`, then `LLAMA_BASE_URL`, then the
+ * url of the host `llamacpp` of the file. A blank variable counts as absent. The caller applies a
+ * `--base-url` flag before this.
+ *
+ * @throws ModelsFileError when no variable is set and the file has no host `llamacpp` with a url.
+ */
+export function llamacppBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
+  const set = variable(env, "VERIHARNESS_LLAMACPP_BASE_URL") ?? variable(env, "LLAMA_BASE_URL");
+  if (set) return set;
+  const file = loadModels(env);
+  const host = Object.hasOwn(file.hosts, LLAMACPP_HOST_NAME) ? file.hosts[LLAMACPP_HOST_NAME] : undefined;
+  if (!host?.url) throw new ModelsFileError(file.path, `host "${LLAMACPP_HOST_NAME}" is not in hosts, and no variable gives the address`);
+  return host.url;
+}
+
 /** The variable that replaces the model of a judge, or `undefined` for a judge with no such variable. */
 const JUDGE_MODEL_VAR: Partial<Record<JudgeRole, string>> = { "jb-judge": "JB_JUDGE_MODEL" };
 /** The variable that replaces the address of a judge. */
@@ -136,9 +169,16 @@ const JUDGE_URL_VAR: Partial<Record<JudgeRole, string>> = { "jb-judge": "JB_JUDG
 export function judgeModel(role: JudgeRole, env: NodeJS.ProcessEnv = process.env): string {
   const name = JUDGE_MODEL_VAR[role];
   const set = name ? variable(env, name) : undefined;
-  const file = loadModels(env);
-  const resolved = resolveRole(file, role, { model: set });
-  return resolved.model;
+  if (set) return set;
+  return resolveRole(loadModels(env), role).model;
+}
+
+/** The variable that gives the Python driver of the wb grader the judge slug. */
+export const WB_JUDGE_SLUG_ENV = "VH_WB_JUDGE_SLUG";
+
+/** The environment that the wb Python driver needs: the judge slug, from the role `wb-judge`. */
+export function wbJudgeEnv(env: NodeJS.ProcessEnv = process.env): Record<string, string> {
+  return { [WB_JUDGE_SLUG_ENV]: judgeModel("wb-judge", env) };
 }
 
 /**

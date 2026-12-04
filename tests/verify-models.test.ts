@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -13,8 +14,10 @@ import {
   judgeApiBase,
   judgeModel,
   lanes,
+  llamacppBaseUrl,
   loadModels,
   modelsFileEnv,
+  wbJudgeEnv,
   ollamaBaseUrl,
 } from "../harness/models.ts";
 
@@ -24,11 +27,13 @@ hosts:
   ollama: { provider: ollama, url: "http://ollama.example:11434" }
   hosted: { provider: anthropic }
   proxy: { provider: google, url: "http://judge.example:4000/v1" }
+  llamacpp: { provider: openai, url: "http://llama.example:8080" }
 roles:
-  lane-alpha: { model: "hosted-model-a", host: hosted, num_ctx: 200000 }
-  lane-beta: { model: "hosted-model-b", host: hosted, num_ctx: 50000 }
+  lane-alpha: { model: "hosted-model-a", host: hosted, context_window: 200000 }
+  lane-beta: { model: "hosted-model-b", host: hosted, context_window: 50000 }
   wsb-judge: { model: "judge-model-w", host: hosted }
   jb-judge: { model: "judge-model-j", host: proxy }
+  wb-judge: { model: "judge-model-b", host: hosted }
 `;
 
 let dir: string;
@@ -80,9 +85,19 @@ describe("the window of a Claude Code model", () => {
     assert.equal(claudeCodeWindow("constructor", env), undefined);
   });
 
-  test("a lane role without num_ctx has no window", () => {
-    writeFileSync(path, FILE.replace(", num_ctx: 50000", ""));
-    assert.equal(claudeCodeWindow("hosted-model-b", env), undefined);
+  test("a lane role without context_window is an error that names the role and the path", () => {
+    writeFileSync(path, FILE.replace(", context_window: 50000", ""));
+    for (const call of [() => lanes(env), () => claudeCodeWindow("hosted-model-a", env), () => claudeCodeModels(env)]) {
+      assert.throws(
+        call,
+        (err: unknown) => err instanceof ModelsFileError && err.path === path && /role "lane-beta".*context_window/.test(err.reason),
+      );
+    }
+  });
+
+  test("num_ctx on a lane role is refused", () => {
+    writeFileSync(path, FILE.replace("context_window: 50000", "num_ctx: 50000"));
+    assert.throws(() => lanes(env), (err: unknown) => err instanceof ModelsFileError && err.path === path && /lane-beta.*num_ctx/.test(err.reason));
   });
 });
 
@@ -142,7 +157,74 @@ describe("the callers", () => {
   });
 });
 
+describe("the llama.cpp address", () => {
+  test("the order is VERIHARNESS_LLAMACPP_BASE_URL, LLAMA_BASE_URL, the host llamacpp of the file", () => {
+    assert.equal(llamacppBaseUrl(env), "http://llama.example:8080");
+    assert.equal(llamacppBaseUrl({ ...env, LLAMA_BASE_URL: "http://a.example:1" }), "http://a.example:1");
+    assert.equal(
+      llamacppBaseUrl({ ...env, LLAMA_BASE_URL: "http://a.example:1", VERIHARNESS_LLAMACPP_BASE_URL: "http://b.example:2" }),
+      "http://b.example:2",
+    );
+    assert.equal(llamacppBaseUrl({ ...env, LLAMA_BASE_URL: " ", VERIHARNESS_LLAMACPP_BASE_URL: "" }), "http://llama.example:8080");
+  });
+
+  test("a file without the host llamacpp is an error that names the host and the path", () => {
+    writeFileSync(path, FILE.replace(/ {2}llamacpp: .*\n/, ""));
+    assert.throws(
+      () => llamacppBaseUrl(env),
+      (err: unknown) => err instanceof ModelsFileError && err.path === path && /host "llamacpp"/.test(err.reason),
+    );
+  });
+
+  test("a local llama.cpp config takes the address from --base-url, the variables, then the file", () => {
+    assert.equal(resolveLocalConfig({ provider: "llamacpp", model: "m", env }).baseUrl, "http://llama.example:8080");
+    assert.equal(resolveLocalConfig({ provider: "llama.cpp", model: "m", env: { ...env, LLAMA_BASE_URL: "http://a.example:1" } }).baseUrl, "http://a.example:1");
+    assert.equal(resolveLocalConfig({ provider: "llamacpp", model: "m", baseUrl: "http://g.example:3", env }).baseUrl, "http://g.example:3");
+  });
+
+  test("the shipped file has the host llamacpp", () => {
+    assert.equal(readModelsFile(shippedModelsPath()).hosts["llamacpp"]?.provider, "openai");
+    assert.ok(llamacppBaseUrl({}).startsWith("http://"));
+  });
+});
+
 describe("the judges", () => {
+  test("a variable needs no file: with both variables set and a missing file nothing is read", () => {
+    const missing = join(dir, "none.yaml");
+    const e = { [MODELS_FILE_ENV]: missing, JB_JUDGE_MODEL: "m-over", JB_JUDGE_API_BASE: "http://v.example/x" };
+    assert.equal(judgeModel("jb-judge", e), "m-over");
+    assert.equal(judgeApiBase("jb-judge", e), "http://v.example/x");
+  });
+
+  test("grade/jb.ts imports with both variables set and a missing models file", () => {
+    const root = join(import.meta.dir, "..");
+    const r = spawnSync(
+      process.execPath,
+      ["-e", "await import('./harness/grade/jb.ts'); console.log('imported');"],
+      {
+        cwd: root,
+        encoding: "utf8",
+        env: {
+          PATH: process.env.PATH,
+          SystemRoot: process.env.SystemRoot,
+          VERIHARNESS_BENCH_ROOT: dir,
+          VERIHARNESS_MODELS_FILE: join(dir, "none.yaml"),
+          JB_JUDGE_MODEL: "m-over",
+          JB_JUDGE_API_BASE: "http://v.example/x",
+        },
+        timeout: 60000,
+      },
+    );
+    assert.equal(r.stdout.trim(), "imported", r.stderr);
+  });
+
+  test("the wb judge slug comes from the role wb-judge, and the Python driver gets it in a variable", () => {
+    assert.equal(judgeModel("wb-judge", env), "judge-model-b");
+    assert.deepEqual(wbJudgeEnv(env), { VH_WB_JUDGE_SLUG: "judge-model-b" });
+    const py = readFileSync(join(import.meta.dir, "..", "harness", "grade", "wb.py"), "utf8");
+    assert.ok(py.includes("VH_WB_JUDGE_SLUG"));
+  });
+
   test("the model comes from the variable, then the role", () => {
     assert.equal(judgeModel("jb-judge", env), "judge-model-j");
     assert.equal(judgeModel("jb-judge", { ...env, JB_JUDGE_MODEL: "over-ride" }), "over-ride");

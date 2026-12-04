@@ -13,7 +13,7 @@
 // limitations under the License.
 
 /**
- * llama-server's OpenAI-compatible HTTP API (default http://127.0.0.1:8080).
+ * llama-server's OpenAI-compatible HTTP API (the address comes from the host llamacpp of models.yaml).
  *
  * Works for single-model mode (`llama-server -m file.gguf`) and for the router
  * (`llama-server --models-dir ...`). Health, `/v1/models` and `/props` are the

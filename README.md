@@ -226,8 +226,8 @@ driver options, but no lane uses them.
   ```
 
 * **Local models** (`ollama`, `llamacpp`): no API key. The Ollama address comes from
-  the host `ollama` of `models.yaml`; llama.cpp's `llama-server` defaults to
-  `http://127.0.0.1:8080`. The harness checks that the server is up, the model
+  the host `ollama` of `models.yaml`; the address of llama.cpp's `llama-server` comes
+  from the host `llamacpp` of `models.yaml`. The harness checks that the server is up, the model
   is pulled or loaded, and tool calling works, then points pi at that server's
   OpenAI-compatible endpoint. Setup, context length and the failure messages
   are in [docs/local-models.md](docs/local-models.md).
@@ -260,7 +260,7 @@ Host-specific locations are environment variables (see `harness/config.ts`):
 | `VERIHARNESS_MODELS_FILE`                                   | the path of the models file (a blank value counts as unset)                       | `models.yaml` at the package root                   |
 | `VERIHARNESS_OLLAMA_BASE_URL`, `OLLAMA_HOST`                | Ollama server                                                                     | the host `ollama` of the models file                |
 | `JB_JUDGE_MODEL`, `JB_JUDGE_API_BASE`                       | the judge of the jb benchmark                                                     | the role `jb-judge` of the models file              |
-| `VERIHARNESS_LLAMACPP_BASE_URL`, `LLAMA_BASE_URL`           | llama-server                                                                      | `http://127.0.0.1:8080`                             |
+| `VERIHARNESS_LLAMACPP_BASE_URL`, `LLAMA_BASE_URL`           | llama-server                                                                      | the host `llamacpp` of the models file                             |
 | `VERIHARNESS_TEMPERATURE`, `VERIHARNESS_TOP_P`, `VERIHARNESS_MAX_TOKENS`, `VERIHARNESS_CONTEXT_SIZE` | local-model request options                                            | unset (the server must advertise a context window above 4096) |
 | `VERIHARNESS_MODEL_TIMEOUT`                                 | preflight HTTP timeout, seconds                                                   | `180`                                               |
 | `VERIHARNESS_CLAUDE_BIN`                                    | the `claude` program for `--provider claude-code` (`--claude-bin` overrides it)   | `claude` from `PATH`                                |
@@ -280,18 +280,19 @@ schema: 1
 hosts:
   ollama: { provider: ollama, url: "http://127.0.0.1:11434" }
   claude-code: { provider: anthropic }
+  llamacpp: { provider: openai, url: "http://127.0.0.1:8080" }
   judge-proxy: { provider: google, url: "http://127.0.0.1:4000/v1" }
 roles:
-  lane-opus: { model: "claude-opus-5-5", host: claude-code, num_ctx: 1000000 }
+  lane-opus: { model: "claude-opus-5-5", host: claude-code, context_window: 1000000 }
   jb-judge: { model: "gemini-3-flash-preview", host: judge-proxy }
 ```
 
 - A host has a `provider` (`ollama`, `anthropic`, `openai` or `google`). A host of the provider `ollama` has an `http` or `https` `url`.
-- A role has a `model` and the name of a `host`. A role of an `ollama` host has `num_ctx`.
-- A role named `lane-NAME` is the lane `NAME` of the runner. Its `num_ctx` is the window that `--context-size auto` uses for a Claude Code model.
-- The roles `wsb-judge` and `jb-judge` name the judges of the two benchmarks. The files `harness/pi-home/models.json` and `harness/scripts/litellm.yaml` are in the format of other tools. They must name the same model and address as `wsb-judge`. A test checks this.
+- A role has a `model` and the name of a `host`. A role of an `ollama` host has `num_ctx`, the context length that a request sends. A role of any other host has no `num_ctx`: the file check refuses it. It may have `context_window`, the window of its model in tokens.
+- A role named `lane-NAME` is the lane `NAME` of the runner. Its `context_window` is the window that `--context-size auto` uses for a Claude Code model. A lane role without `context_window` is an error that names the role and the file.
+- The roles `wsb-judge`, `jb-judge` and `wb-judge` name the judges of the three benchmarks (`wb-judge` is the slug of a model config that the wb benchmark ships). The files `harness/pi-home/models.json` and `harness/scripts/litellm.yaml` are in the format of other tools. They must name the same model and address as `wsb-judge`. A test checks this.
 - The host `ollama` gives the address of the Ollama server. `VERIHARNESS_OLLAMA_BASE_URL` and then `OLLAMA_HOST` replace it. A blank variable counts as unset.
-- The llama.cpp address is not in the file. It comes from `--base-url`, `VERIHARNESS_LLAMACPP_BASE_URL`, `LLAMA_BASE_URL`, and then a built-in address.
+- The host `llamacpp` (provider `openai`, with a `url`) gives the address of llama-server. `--base-url`, then `VERIHARNESS_LLAMACPP_BASE_URL`, then `LLAMA_BASE_URL` replace it.
 - A command reads the file once, when it first needs it. A missing or invalid file is an error that names the path. There is no built-in fallback for a model name.
 - The check is strict. An unknown key, a missing field, an anchor, an alias, a tag and a second document each stop the command.
 - `VERIHARNESS_MODELS_FILE` gives the command another file.

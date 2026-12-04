@@ -230,3 +230,26 @@ test("the example in the README section 'The models file' passes the check", () 
   const file = parseModelsFile(block![1]!, "README.md");
   assert.ok(Object.keys(file.roles).length > 0);
 });
+
+test("context_window is the size key of a hosted role; num_ctx is an Ollama request option only", () => {
+  const hosted = GOOD.replace('review: { model: "claude-opus-5-5", host: cloud }', 'review: { model: "claude-opus-5-5", host: cloud, context_window: 200000 }');
+  const f = parseModelsFile(hosted, "X:/models.yaml");
+  assert.equal(f.roles["review"]?.context_window, 200000);
+  assert.equal(f.roles["review"]?.num_ctx, undefined);
+  assert.equal(resolveRole(f, "review").context_window, 200000);
+
+  const bad = GOOD.replace('review: { model: "claude-opus-5-5", host: cloud }', 'review: { model: "claude-opus-5-5", host: cloud, num_ctx: 200000 }');
+  assert.throws(
+    () => parseModelsFile(bad, "X:/models.yaml"),
+    (err: unknown) => err instanceof ModelsFileError && err.path === "X:/models.yaml" && /role "review".*num_ctx.*context_window/.test(err.reason),
+  );
+  const onOllama = GOOD.replace("num_ctx: 8192, ", "num_ctx: 8192, context_window: 8192, ");
+  assert.throws(
+    () => parseModelsFile(onOllama, "X:/models.yaml"),
+    (err: unknown) => err instanceof ModelsFileError && /role "vision".*context_window/.test(err.reason),
+  );
+  for (const value of ["0", "1.5", "many", "-1"]) {
+    const text = hosted.replace("context_window: 200000", `context_window: ${value}`);
+    assert.throws(() => parseModelsFile(text, "X:/models.yaml"), /role "review".*context_window/, value);
+  }
+});

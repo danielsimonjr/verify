@@ -69,7 +69,7 @@ Ollama's OpenAI endpoint, which is what pi calls, uses that configured context r
 context: checker=ollama:qwen3.5:9b-64k window=65536 source=loaded
 ```
 
-The source is `loaded` (from `GET /api/ps`), `num_ctx` (from `ollama show`), `n_ctx` (llama.cpp), `table` (a Claude Code model, from the table in `harness/config.ts`) or `explicit` (a number you passed). `model-check` reports the same two values as `window` and `windowSource`.
+The source is `loaded` (from `GET /api/ps`), `num_ctx` (from `ollama show`), `n_ctx` (llama.cpp), `table` (a Claude Code model, from the `context_window` of its lane role in `models.yaml`) or `explicit` (a number you passed). `model-check` reports the same two values as `window` and `windowSource`.
 
 A tag can be re-created under the same name with other weights, so the line also names the build when the server lists it:
 
@@ -113,7 +113,7 @@ A local model can take some roles while a hosted model takes the others, for exa
 
 ## llama.cpp
 
-Use `llama-server` from a current llama.cpp build. The harness speaks its OpenAI-compatible HTTP API. The default address is `http://127.0.0.1:8080`.
+Use `llama-server` from a current llama.cpp build. The harness speaks its OpenAI-compatible HTTP API. The default address is the `url` of the host `llamacpp` in `models.yaml` (the shipped file has `http://127.0.0.1:8080`).
 
 Single model:
 
@@ -139,7 +139,7 @@ bun harness/cli.ts driver path/to/task --provider llamacpp --model model.gguf \
   --base-url http://127.0.0.1:8080 --env none
 ```
 
-`--provider llama.cpp` and `--provider llama-cpp` are the same backend. The base URL is `--base-url`, then `VERIHARNESS_LLAMACPP_BASE_URL`, then `LLAMA_BASE_URL`, then `http://127.0.0.1:8080`. A URL that already ends in `/v1` is accepted.
+`--provider llama.cpp` and `--provider llama-cpp` are the same backend. The base URL is `--base-url`, then `VERIHARNESS_LLAMACPP_BASE_URL`, then `LLAMA_BASE_URL`, then the host `llamacpp` of `models.yaml`. A URL that already ends in `/v1` is accepted.
 
 Temperature, top-p, max tokens and the request timeout are the same flags as Ollama.
 

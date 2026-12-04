@@ -17,10 +17,9 @@ import { LlamaCppBackend } from "./llamacpp.js";
 import { MIN_CONTEXT_WINDOW } from "./messages.js";
 import { OllamaBackend } from "./ollama.js";
 import type { LocalProviderId, ModelBackend } from "./types.js";
-import { ollamaBaseUrl } from "../models.js";
+import { llamacppBaseUrl, ollamaBaseUrl } from "../models.js";
 import { normalizeBaseUrl } from "./url.js";
 
-export const DEFAULT_LLAMACPP_BASE_URL = "http://127.0.0.1:8080";
 export const DEFAULT_TIMEOUT_MS = 180_000;
 export const DEFAULT_RETRIES = 2;
 /** Placeholder pi stores so a keyless local server still appears selectable. Never sent by this client. */
@@ -194,7 +193,8 @@ function baseUrlFromEnv(provider: LocalProviderId, env: NodeJS.ProcessEnv): stri
     // VERIHARNESS_OLLAMA_BASE_URL, then OLLAMA_HOST, then the host `ollama` of models.yaml.
     return ollamaBaseUrl(env);
   }
-  return env.VERIHARNESS_LLAMACPP_BASE_URL || env.LLAMA_BASE_URL || DEFAULT_LLAMACPP_BASE_URL;
+  // VERIHARNESS_LLAMACPP_BASE_URL, then LLAMA_BASE_URL, then the host `llamacpp` of models.yaml.
+  return llamacppBaseUrl(env);
 }
 
 function optionalNumber(raw: string | undefined, name: string): number | undefined {

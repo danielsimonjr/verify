@@ -13,7 +13,7 @@
 // limitations under the License.
 
 /**
- * Ollama native API (default http://127.0.0.1:11434).
+ * Ollama native API (the address comes from the host ollama of models.yaml).
  *
  * `/api/tags` and `/api/show` answer "is the server up?" and "is the model pulled?"
  * `/api/ps` reports the context of a model that is already loaded; `num_ctx` in

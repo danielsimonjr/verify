@@ -43,8 +43,10 @@ export interface Role {
   model: string;
   /** The name of an entry of `hosts`. */
   host: string;
-  /** The context length in tokens. A role of an `ollama` host must have one. */
+  /** The context length in tokens that a request sends. A role of an `ollama` host must have one. Other roles must not. */
   num_ctx?: number;
+  /** The context window in tokens of a model of a hosted host. It is a size, not a request option. An `ollama` role must not have one. */
+  context_window?: number;
 }
 
 /** The checked content of a models file. */
@@ -61,6 +63,7 @@ export interface ResolvedRole {
   role: string;
   model: string;
   num_ctx?: number;
+  context_window?: number;
   host: Host & { name: string };
 }
 
@@ -177,7 +180,7 @@ export function parseModelsFile(text: string, path: string): ModelsFile {
     const where = `role "${name}"`;
     if (!NAME.test(name)) fail(`${where}: a name has lower-case letters, digits and hyphens only`);
     const r = asMapping(raw, where, fail);
-    onlyKeys(r, ["model", "num_ctx", "host"], where, fail);
+    onlyKeys(r, ["model", "num_ctx", "context_window", "host"], where, fail);
     const model = r["model"];
     if (typeof model !== "string" || model.trim() === "") fail(`${where}: model must be text that is not blank`);
     const hostName = r["host"];
@@ -185,9 +188,16 @@ export function parseModelsFile(text: string, path: string): ModelsFile {
     const host = own(hosts, hostName as string);
     if (!host) return fail(`${where}: host "${String(hostName)}" is not in hosts`);
     const role: Role = { model: (model as string).trim(), host: hostName as string };
-    if (r["num_ctx"] !== undefined || host.provider === "ollama") {
+    if (host.provider === "ollama") {
+      if (r["context_window"] !== undefined) fail(`${where}: context_window is for a role of a hosted host; a role of an ollama host uses num_ctx`);
       if (!isNumCtx(r["num_ctx"])) fail(`${where}: num_ctx must be a whole number from 1 to ${MAX_NUM_CTX}`);
       role.num_ctx = r["num_ctx"] as number;
+    } else {
+      if (r["num_ctx"] !== undefined) fail(`${where}: num_ctx is an Ollama request option; a role of a hosted host uses context_window`);
+      if (r["context_window"] !== undefined) {
+        if (!isNumCtx(r["context_window"])) fail(`${where}: context_window must be a whole number from 1 to ${MAX_NUM_CTX}`);
+        role.context_window = r["context_window"] as number;
+      }
     }
     roles[name] = role;
   }
@@ -216,6 +226,7 @@ export function resolveRole(file: ModelsFile, role: string, override: RoleOverri
 
   const out: ResolvedRole = { role, model: entry.model, host: { name: entry.host, ...host } };
   if (entry.num_ctx !== undefined) out.num_ctx = entry.num_ctx;
+  if (entry.context_window !== undefined) out.context_window = entry.context_window;
 
   const model = override.model?.trim();
   if (model) out.model = model;

@@ -1,11 +1,11 @@
 /**
- * The matcher of the guard test: it finds a model name, or a default model-server address, in the
+ * The matcher of the guard test: it finds a model name, or an address of a model server, in the
  * text of a source file. It matches shapes, not a list of families, so a new family is found too.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-/** The shapes of a model name. */
+/** The shapes of a model name and of a server address. */
 const SHAPES: RegExp[] = [
   // An Ollama tag: name:tag where the tag holds a digit (phi4:14b, llama3.2:3b, qwen3-embedding:8b).
   // A URL scheme or a host name before a port is not a tag. The name and the tag are lower case, as every
@@ -17,8 +17,11 @@ const SHAPES: RegExp[] = [
   /\bgpt-[a-z0-9]/gi,
   /\bgemini-[a-z0-9]/gi,
   /\bclaude-(?:opus|sonnet|haiku|fable|mythos|instant|\d)/gi,
-  // The default address of an Ollama server.
+  // The default port of an Ollama server.
   /\b11434\b/g,
+  // Every address literal. A model server, a provider API and a proxy all have one. A literal that is not a
+  // model host needs an exact entry in the allow list of the guard test.
+  /\bhttps?:\/\/[^\s"'`)]*/gi,
 ];
 
 /** True for a file type whose comments start with `#`. In a TypeScript file `#` starts a private field. */
@@ -27,14 +30,58 @@ export function hashComments(file: string): boolean {
 }
 
 /**
- * The text of `line` without a trailing line comment, and "" for a line that is only a comment.
- * `hash` says that `#` starts a comment (shell, Python and YAML files).
+ * The text without its comments, line by line, so that the line numbers stay the same. The scan knows
+ * strings: `//` and `#` inside a quoted string are text, not a comment. A quote that is not closed on its
+ * line ends at the end of the line. A `/* ... *\/` block can span lines. `hash` says that `#` starts a
+ * comment (shell, Python and YAML files) and `//` does not.
+ *
+ * One limit: a regular expression literal that holds `//` ends the scanned part of its line early.
  */
-export function withoutComment(line: string, hash = false): string {
-  const t = line.trimStart();
-  if (t.startsWith("//") || t.startsWith("*") || t.startsWith("/*") || (hash && t.startsWith("#"))) return "";
-  const cut = line.replace(/\s\/\/.*$/, "");
-  return hash ? cut.replace(/\s#\s.*$/, "") : cut;
+export function stripComments(text: string, hash = false): string[] {
+  const out: string[] = [];
+  let inBlock = false;
+  for (const line of text.split(/\r?\n/)) {
+    let kept = "";
+    let quote = "";
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i]!;
+      const next = line[i + 1];
+      if (inBlock) {
+        if (c === "*" && next === "/") {
+          inBlock = false;
+          i++;
+        }
+        continue;
+      }
+      if (quote) {
+        kept += c;
+        if (c === "\\") {
+          kept += next ?? "";
+          i++;
+        } else if (c === quote) {
+          quote = "";
+        }
+        continue;
+      }
+      if (c === '"' || c === "'" || c === "`") {
+        quote = c;
+        kept += c;
+        continue;
+      }
+      if (hash) {
+        if (c === "#" && (i === 0 || /\s/.test(line[i - 1]!))) break;
+      } else if (c === "/" && next === "/") {
+        break;
+      } else if (c === "/" && next === "*") {
+        inBlock = true;
+        i++;
+        continue;
+      }
+      kept += c;
+    }
+    out.push(kept);
+  }
+  return out;
 }
 
 /**
@@ -77,11 +124,11 @@ export function sourceFiles(roots: readonly string[], exts: RegExp, skipDirs: re
 export function scan(files: readonly string[], values: readonly string[]): string[] {
   const found: string[] = [];
   for (const file of files) {
-    readFileSync(file, "utf8")
-      .split(/\r?\n/)
-      .forEach((line, i) => {
-        if (modelNameHits(withoutComment(line, hashComments(file)), values).length > 0) found.push(`${file}:${i + 1}: ${line.trim()}`);
-      });
+    const text = readFileSync(file, "utf8");
+    const original = text.split(/\r?\n/);
+    stripComments(text, hashComments(file)).forEach((line, i) => {
+      if (modelNameHits(line, values).length > 0) found.push(`${file}:${i + 1}: ${original[i]!.trim()}`);
+    });
   }
   return found;
 }

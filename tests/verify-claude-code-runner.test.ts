@@ -143,7 +143,7 @@ describe("the models file reaches the runner and its drivers", () => {
     "hosts:",
     "  hosted: { provider: anthropic }",
     "roles:",
-    "  lane-opus: { model: custom-model-o, host: hosted, num_ctx: 1000 }",
+    "  lane-opus: { model: custom-model-o, host: hosted, context_window: 1000 }",
     "",
   ].join(String.fromCharCode(10));
 

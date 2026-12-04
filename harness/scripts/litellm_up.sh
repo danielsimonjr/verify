@@ -25,7 +25,9 @@ export VERTEX_LOCATION="${VERTEX_LOCATION:-global}"
 LOG="$ROOT/harness/vendor/litellm.log"
 PIDFILE="$ROOT/harness/vendor/litellm.pid"
 
-if curl -sf -o /dev/null "http://127.0.0.1:$PORT/health/liveliness"; then
+HEALTH="http://127.0.0.1:$PORT/health/liveliness"
+
+if curl -sf -o /dev/null "$HEALTH"; then
   echo "litellm already up on :$PORT"
   exit 0
 fi
@@ -34,7 +36,7 @@ nohup "$VENV/bin/litellm" --config "$CFG" --host 127.0.0.1 --port "$PORT" >>"$LO
 echo $! >"$PIDFILE"
 
 for _ in $(seq 1 60); do
-  if curl -sf -o /dev/null "http://127.0.0.1:$PORT/health/liveliness"; then
+  if curl -sf -o /dev/null "$HEALTH"; then
     echo "litellm up on :$PORT (pid $(cat "$PIDFILE"), log $LOG)"
     exit 0
   fi
