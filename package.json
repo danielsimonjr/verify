@@ -11,6 +11,7 @@
   "files": [
     "dist",
     "harness",
+    "models.yaml",
     "!harness/vendor",
     "!**/__pycache__",
     "!**/*.pyc",

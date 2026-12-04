@@ -25,6 +25,7 @@ import { parseDriverArgv } from "./driver.js";
 import { parseRoleOptions, type Role, type RoleModel } from "./roles.js";
 import { exists, isDir, mtime, readText, rmrf, walkFiles, writeJson } from "./fsutil.js";
 import { flagValue, withModelOverride } from "./model/flags.js";
+import { lanes } from "./models.js";
 import { PyRandom, pyRound } from "./pyrandom.js";
 import { harnessCommand, isMain } from "./runtime.js";
 import { renderViews } from "./views.js";
@@ -157,7 +158,7 @@ interface RunnerArgs {
 
 /** Lane flags, then driver flags, with later copies of the same option winning. */
 export function flagsForLane(lane: string, driverArgs: string[]): string[] {
-  return withModelOverride(config.LANES[lane] ?? [], driverArgs);
+  return withModelOverride(lanes()[lane] ?? [], driverArgs);
 }
 
 /** The same elements, in the same order, as Python's `random.Random(seed).sample(keys, n)`. */
@@ -228,7 +229,7 @@ function parseLaneMax(specs: string[]): Record<string, number> {
       const lane = (eq < 0 ? item : item.slice(0, eq)).trim();
       const raw = eq < 0 ? "" : item.slice(eq + 1).trim();
       if (!isLane(lane)) {
-        throw new Error(`--lane-max: unknown lane '${lane}' (known: ${Object.keys(config.LANES).join(", ")})`);
+        throw new Error(`--lane-max: unknown lane '${lane}' (known: ${Object.keys(lanes()).join(", ")})`);
       }
       const cap = parseCount(raw, 1);
       if (cap === undefined) {
@@ -284,12 +285,12 @@ function fractionOption(raw: string | undefined): number {
 }
 
 function driverProcesses(): Record<string, number> {
-  const seen: Record<string, number> = Object.fromEntries(Object.keys(config.LANES).map((l) => [l, 0]));
+  const seen: Record<string, number> = Object.fromEntries(Object.keys(lanes()).map((l) => [l, 0]));
   try {
     const hit = spawnSync("pgrep", ["-af", "harness/driver"], { encoding: "utf8" });
     const ps = hit.stdout || "";
     for (const line of ps.split("\n")) {
-      for (const [lane, flags] of Object.entries(config.LANES)) {
+      for (const [lane, flags] of Object.entries(lanes())) {
         const modelIdx = flags.indexOf("--model") + 1;
         if (modelIdx > 0 && flags[modelIdx] && line.includes(flags[modelIdx])) {
           seen[lane] = (seen[lane] ?? 0) + 1;
@@ -409,7 +410,7 @@ const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /** An own key only: `"constructor" in LANES` is true and would pass an inherited name as a lane. */
 function isLane(name: string): boolean {
-  return Object.hasOwn(config.LANES, name);
+  return Object.hasOwn(lanes(), name);
 }
 
 /** `bench:pool`. Neither part can hold a colon (a bench is one of BENCHES, a pool is one path segment). */
@@ -462,7 +463,7 @@ export async function main(argv: string[] = process.argv.slice(2), deps: RunnerD
     }
   }
   if (args.lane && !isLane(args.lane)) {
-    process.stderr.write(`error: unknown lane '${args.lane}' (known: ${Object.keys(config.LANES).join(", ")})\n`);
+    process.stderr.write(`error: unknown lane '${args.lane}' (known: ${Object.keys(lanes()).join(", ")})\n`);
     return 2;
   }
   for (const [bench, pool] of cells) {
@@ -535,7 +536,7 @@ export async function main(argv: string[] = process.argv.slice(2), deps: RunnerD
 
   const caps = args.caps;
   const laneMax: Record<string, number> = Object.fromEntries(
-    Object.keys(config.LANES).map((lane) => [
+    Object.keys(lanes()).map((lane) => [
       lane,
       DEFAULT_LANE_MAX[lane] ?? Math.max(...Object.values(DEFAULT_LANE_MAX)),
     ]),
@@ -585,7 +586,7 @@ export async function main(argv: string[] = process.argv.slice(2), deps: RunnerD
   const total = queue.length;
   const lock = { locked: false };
   const inUseLane: Record<string, number> = Object.fromEntries(
-    Object.keys(config.LANES).map((l) => [l, 0]),
+    Object.keys(lanes()).map((l) => [l, 0]),
   );
   const inUseCell: Record<CellKey, number> = {} as Record<CellKey, number>;
   for (const [bench, pool] of cells) {
@@ -642,7 +643,7 @@ export async function main(argv: string[] = process.argv.slice(2), deps: RunnerD
     const seen = driverProcesses();
     const ext = withLock(() => {
       const out: Record<string, number> = {};
-      for (const lane of Object.keys(config.LANES)) {
+      for (const lane of Object.keys(lanes())) {
         out[lane] = Math.max(0, (seen[lane] ?? 0) - inUseLane[lane]!);
       }
       return out;

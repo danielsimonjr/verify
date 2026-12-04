@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, test } from "bun:test";
 
+import { resolveLocalConfig } from "../harness/model/config.ts";
 import { MODELS_FILE_ENV, ModelsFileError, readModelsFile, shippedModelsPath } from "../harness/models-file.ts";
 import {
   claudeCodeModels,
@@ -116,6 +117,27 @@ describe("the Ollama address", () => {
       () => ollamaBaseUrl({ [MODELS_FILE_ENV]: missing }),
       (err: unknown) => err instanceof ModelsFileError && err.path === missing,
     );
+  });
+});
+
+describe("the callers", () => {
+  test("a local Ollama config takes its address from the models file, and a variable replaces it", () => {
+    const fromFile = resolveLocalConfig({ provider: "ollama", model: "m", env });
+    assert.equal(fromFile.baseUrl, "http://ollama.example:11434");
+    const fromVar = resolveLocalConfig({ provider: "ollama", model: "m", env: { ...env, OLLAMA_HOST: "http://host.example:1" } });
+    assert.equal(fromVar.baseUrl, "http://host.example:1");
+    const given = resolveLocalConfig({ provider: "ollama", model: "m", baseUrl: "http://given.example:3", env });
+    assert.equal(given.baseUrl, "http://given.example:3");
+  });
+
+  test("a missing models file stops a local Ollama config with the path", () => {
+    const missing = join(dir, "none.yaml");
+    assert.throws(() => resolveLocalConfig({ provider: "ollama", model: "m", env: { [MODELS_FILE_ENV]: missing } }), new RegExp(missing.replaceAll("\\", "\\\\")));
+  });
+
+  test("the package ships models.yaml", () => {
+    const pkg = JSON.parse(readFileSync(join(import.meta.dir, "..", "package.json"), "utf8")) as { files: string[] };
+    assert.ok(pkg.files.includes("models.yaml"));
   });
 });
 

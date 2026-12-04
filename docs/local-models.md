@@ -28,7 +28,7 @@ bun harness/cli.ts model-check --provider ollama --model qwen2.5-coder:7b
 bun harness/cli.ts driver path/to/task --provider ollama --model qwen2.5-coder:7b --env none
 ```
 
-The default base URL is `http://127.0.0.1:11434`. Override it with `--base-url` or `VERIHARNESS_OLLAMA_BASE_URL`. `OLLAMA_HOST` is also honoured (`127.0.0.1:11434` or a full URL). A bind address of `0.0.0.0` is rewritten to `127.0.0.1` for the client.
+The default base URL is the `url` of the host `ollama` in `models.yaml` (the shipped file has `http://127.0.0.1:11434`). Override it with `--base-url` or `VERIHARNESS_OLLAMA_BASE_URL`. `OLLAMA_HOST` is also honoured (`127.0.0.1:11434` or a full URL). A bind address of `0.0.0.0` is rewritten to `127.0.0.1` for the client.
 
 The harness probes Ollama's native API (`/api/tags`, `/api/show`, `/api/ps`, `/api/chat`). pi then calls the OpenAI-compatible API at `<base>/v1`, which is what the agent loop speaks. A model that is not pulled fails with `ollama pull <name>` rather than a generic connection error.
 
@@ -92,7 +92,7 @@ context: checker asks 8192, the server runs qwen3.5:9b-64k at 65536; a client th
 | Flag | Environment | Meaning |
 | --- | --- | --- |
 | `--model` | | Model name (`qwen2.5-coder:7b`). Required. `name` matches `name:latest`. |
-| `--base-url` | `VERIHARNESS_OLLAMA_BASE_URL`, then `OLLAMA_HOST` | Server root. Default `http://127.0.0.1:11434`. |
+| `--base-url` | `VERIHARNESS_OLLAMA_BASE_URL`, then `OLLAMA_HOST` | Server root. Default: the host `ollama` of `models.yaml`. |
 | `--temperature` | `VERIHARNESS_TEMPERATURE` | Sampling temperature. Omitted unless set, so the model's own default stands. `0.2` is a reasonable verifier setting. |
 | `--frequency-penalty` | `VERIHARNESS_FREQUENCY_PENALTY` | OpenAI `frequency_penalty`: a token is less likely each time it was already written. Omitted unless set. Ollama applies it on `/v1`; `presence_penalty` is not used, because a request with it gave the same text as one without it. |
 | `--top-p` | `VERIHARNESS_TOP_P` | Nucleus sampling. |

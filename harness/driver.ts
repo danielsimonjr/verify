@@ -60,6 +60,7 @@ import { Native, imageFor } from "./env/index.js";
 import { canonicalLocalProvider, materializePiHome, prepareLocalProvider, resolveLocalConfig, secondsToMs } from "./model/index.js";
 import { piTools as realPiTools, type PiTools } from "./model/pitools.js";
 import type { ContextSize } from "./model/config.js";
+import { claudeCodeWindow } from "./models.js";
 import type { FetchLike } from "./model/http.js";
 import { describeIdentity, type ModelIdentity } from "./model/types.js";
 import { ROLES, describeRoles, parseRoleOptions, resolveRoles, roleKey, sharedServerWarnings, type Role, type RoleModel } from "./roles.js";
@@ -1295,7 +1296,7 @@ export function claudeCodeRefusal(env: string, model: string | undefined, given:
     );
   }
   if (model === undefined || model.trim() === "") {
-    return "--model is required for --provider claude-code (a full model id, e.g. claude-haiku-4-5-20251001)";
+    return "--model is required for --provider claude-code (a full model id; models.yaml lists the lane models)";
   }
   const unsupported = UNSUPPORTED_WITH_CLAUDE_CODE.filter((name) => given[name] !== undefined);
   if (unsupported.length) {
@@ -1693,7 +1694,7 @@ function logContext(ws: string, roles: Record<Role, RoleModel>, kinds: Record<Ro
       }
       continue;
     }
-    const table = kinds[role] === "claude-code" && model !== undefined ? config.claudeCodeWindow(model) : undefined;
+    const table = kinds[role] === "claude-code" && model !== undefined ? claudeCodeWindow(model) : undefined;
     log(ws, table === undefined ? `context: ${label} window=unknown source=none` : `context: ${label} window=${table} source=table`);
   }
 }
@@ -1710,7 +1711,7 @@ export async function main(argv: string[] = process.argv.slice(2), deps: DriverD
           "[--env jail|none|native|native-full] [--turn-timeout S] [--nudge-timeout S] [--task-timeout S] " +
           "[--pi-bin PATH] [--claude-bin PATH] [--role ROLE=PROVIDER:MODEL]... [--role-base-url ROLE=URL]... " +
           "[--role-context-size ROLE=N|auto]...\n" +
-          "local providers: --provider ollama (default http://127.0.0.1:11434) or --provider llamacpp " +
+          "local providers: --provider ollama (default: the host ollama of models.yaml) or --provider llamacpp " +
           "(default http://127.0.0.1:8080). Both need --model. No API key.\n" +
           "Claude Code: --provider claude-code --model <full model id> --env none. Uses the login Claude Code " +
           "holds (or ANTHROPIC_API_KEY). See docs/claude-code.md.\n" +

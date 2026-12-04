@@ -94,35 +94,11 @@ export type Bench = (typeof BENCHES)[number];
 /**
  * A lane is the verifier model. By default a pool is verified by the model that
  * generated it (the same-model setting), so lanes and pools share names.
+ * The lanes and the models they run come from `models.yaml` (see `lanes()` in `./models.ts`).
  */
-export const LANES: Record<string, string[]> = {
-  // Every lane runs through Claude Code (docs/claude-code.md). Full model ids, not aliases,
-  // so a run stays reproducible when an alias moves to a newer model.
-  fable: ["--provider", "claude-code", "--model", "claude-fable-5-1"],
-  opus: ["--provider", "claude-code", "--model", "claude-opus-5-5"],
-  haiku: ["--provider", "claude-code", "--model", "claude-haiku-5-5"],
-  sonnet: ["--provider", "claude-code", "--model", "claude-sonnet-5-5"],
-};
-
-/**
- * Context window, in tokens, of each Claude model a lane runs. Claude Code reports no window before a
- * run, so `--context-size auto` reads this table. Source: Anthropic's model overview,
- * https://platform.claude.com/docs/en/about-claude/models/overview
- */
-export const CLAUDE_CODE_WINDOWS: Readonly<Record<string, number>> = {
-  "claude-fable-5-1": 1_000_000,
-  "claude-opus-5-5": 1_000_000,
-  "claude-haiku-5-5": 1_000_000,
-  "claude-sonnet-5-5": 1_000_000,
-};
 
 /** How many sessions of each lane run at the same time, unless an option changes it. */
 export const DEFAULT_LANE_MAX: Readonly<Record<string, number>> = { fable: 2, opus: 2, haiku: 4, sonnet: 4 };
-
-/** The table window of a Claude model id, or undefined. Inherited keys such as `constructor` are not ids. */
-export function claudeCodeWindow(model: string): number | undefined {
-  return Object.hasOwn(CLAUDE_CODE_WINDOWS, model) ? CLAUDE_CODE_WINDOWS[model] : undefined;
-}
 
 /**
  * The lane that checks a pool whose name is not a lane. The archived `flash` pools hold Gemini 3.5 Flash

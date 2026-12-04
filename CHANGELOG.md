@@ -11,6 +11,18 @@ All notable changes to this project are recorded here. The format follows
   Ollama address. `VERIHARNESS_MODELS_FILE` names another file (a blank value counts as absent). The reader is
   `harness/models-file.ts` (package `yaml`, pinned to 2.9.1); `harness/models.ts` holds the lookups.
 
+### Changed
+- The verifier lanes, the context window of each lane model, the Ollama address and the judges of the wsb and jb
+  benchmarks now come from `models.yaml`. `LANES`, `CLAUDE_CODE_WINDOWS` and `claudeCodeWindow` moved from
+  `harness/config.ts` to `harness/models.ts` (`lanes()`, `claudeCodeWindow()`); `DEFAULT_OLLAMA_BASE_URL` is removed.
+  The lanes and the models are the same as before. The Ollama address still comes from `--base-url`,
+  `VERIHARNESS_OLLAMA_BASE_URL` and `OLLAMA_HOST` first. `sharedServerWarnings` now also reads `OLLAMA_HOST`, as
+  the model config already did. A blank `JB_JUDGE_MODEL` or `JB_JUDGE_API_BASE` counts as unset.
+  The llama.cpp address is unchanged (built-in default).
+- Documentation examples use `ollama.example` instead of a real host name and address.
+- A test checks that `harness/pi-home/models.json` and `harness/scripts/litellm.yaml` name the model and address of
+  the `wsb-judge` role. The guard test `tests/verify-model-names.test.ts` fails when a source file holds a model name.
+
 ### Security
 - The tool-check cache of local models moves from a fixed file in the shared temp folder to a per-user
   folder (`veriharness-<uid>`, mode 0700, or `VERIHARNESS_CACHE_DIR`). The cache is off when the folder

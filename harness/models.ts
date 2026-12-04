@@ -22,10 +22,12 @@ export const LANE_ROLE_PREFIX = "lane-";
 export type JudgeRole = "wsb-judge" | "jb-judge";
 
 const cache = new Map<string, ModelsFile>();
+const laneCache = new Map<string, Record<string, string[]>>();
 
 /** Forget the files that {@link loadModels} kept. A test calls this after it changes a file. */
 export function clearModelsCache(): void {
   cache.clear();
+  laneCache.clear();
 }
 
 /**
@@ -52,11 +54,14 @@ function variable(env: NodeJS.ProcessEnv, name: string): string | undefined {
 /**
  * The verifier lanes: for each role `lane-NAME`, the lane `NAME` with the flags that run it through
  * Claude Code with the model of the role. The order of the file is the order of the lanes.
+ * The same object comes back for the rest of the run, as the file is read once.
  *
  * @throws ModelsFileError when the file holds no lane role.
  */
 export function lanes(env: NodeJS.ProcessEnv = process.env): Record<string, string[]> {
   const file = loadModels(env);
+  const kept = laneCache.get(file.path);
+  if (kept) return kept;
   const out: Record<string, string[]> = {};
   for (const [role, entry] of Object.entries(file.roles)) {
     if (role.startsWith(LANE_ROLE_PREFIX) && role.length > LANE_ROLE_PREFIX.length) {
@@ -66,6 +71,7 @@ export function lanes(env: NodeJS.ProcessEnv = process.env): Record<string, stri
   if (Object.keys(out).length === 0) {
     throw new ModelsFileError(file.path, `the file holds no lane role (a role named ${LANE_ROLE_PREFIX}NAME)`);
   }
+  laneCache.set(file.path, out);
   return out;
 }
 

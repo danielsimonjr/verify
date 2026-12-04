@@ -27,6 +27,7 @@ import {
   rmrf,
   SymlinkError,
 } from "../fsutil.js";
+import { judgeApiBase, judgeModel } from "../models.js";
 import { python3 } from "../runtime.js";
 import { isView } from "../views.js";
 import type { GradeResult } from "./index.js";
@@ -36,8 +37,9 @@ const JUDGE = join(JB, "eval", "judge.py");
 const DS = join(JB, "dataset", "main");
 
 const ENV = {
-  JUDGE_MODEL: process.env.JB_JUDGE_MODEL ?? "gemini-3-flash-preview",
-  JUDGE_API_BASE: process.env.JB_JUDGE_API_BASE ?? "http://127.0.0.1:4000/v1",
+  // JB_JUDGE_MODEL and JB_JUDGE_API_BASE, then the role jb-judge of models.yaml.
+  JUDGE_MODEL: judgeModel("jb-judge"),
+  JUDGE_API_BASE: judgeApiBase("jb-judge"),
   JUDGE_API_KEY: process.env.JB_JUDGE_API_KEY ?? "",
 };
 

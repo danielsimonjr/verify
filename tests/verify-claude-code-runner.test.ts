@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import * as config from "../harness/config.ts";
+import { lanes } from "../harness/models.ts";
 import { flagsForLane, main } from "../harness/runner.ts";
 import { addTask, captureStderr, makeSandbox, type Sandbox } from "./fixtures/verify-runner/sandbox.ts";
 
@@ -77,10 +77,10 @@ function peak(cell: string, keys: string[]): number {
 
 describe("the Claude Code lanes", () => {
   test("every lane names a full model id, so a run does not move with an alias", () => {
-    expect(config.LANES.fable).toEqual(["--provider", "claude-code", "--model", "claude-fable-5-1"]);
-    expect(config.LANES.opus).toEqual(["--provider", "claude-code", "--model", "claude-opus-5-5"]);
-    expect(config.LANES.haiku).toEqual(["--provider", "claude-code", "--model", "claude-haiku-5-5"]);
-    expect(config.LANES.sonnet).toEqual(["--provider", "claude-code", "--model", "claude-sonnet-5-5"]);
+    expect(lanes().fable).toEqual(["--provider", "claude-code", "--model", "claude-fable-5-1"]);
+    expect(lanes().opus).toEqual(["--provider", "claude-code", "--model", "claude-opus-5-5"]);
+    expect(lanes().haiku).toEqual(["--provider", "claude-code", "--model", "claude-haiku-5-5"]);
+    expect(lanes().sonnet).toEqual(["--provider", "claude-code", "--model", "claude-sonnet-5-5"]);
     expect(flagsForLane("haiku", ["--contract", "artifact"])).toEqual([
       "--provider",
       "claude-code",
@@ -92,8 +92,8 @@ describe("the Claude Code lanes", () => {
   });
 
   test("the four lanes are fable, opus, haiku and sonnet, and each runs Claude Code", () => {
-    expect(Object.keys(config.LANES)).toEqual(["fable", "opus", "haiku", "sonnet"]);
-    for (const flags of Object.values(config.LANES)) expect(flags.slice(0, 2)).toEqual(["--provider", "claude-code"]);
+    expect(Object.keys(lanes())).toEqual(["fable", "opus", "haiku", "sonnet"]);
+    for (const flags of Object.values(lanes())) expect(flags.slice(0, 2)).toEqual(["--provider", "claude-code"]);
   });
 
   test("a cell on the haiku lane gives its driver the provider, the model and --env none", async () => {
@@ -139,13 +139,13 @@ describe("--env none applies to every cell, and the runner warns about the cells
   test("a pi cell next to a Claude Code cell is named in a warning", async () => {
     addTask(sb.dataDir, "sb2", "flash", "t1");
     // No shipped lane runs pi, so the test makes the fable lane (which checks the flash pool) a pi lane for this one run.
-    const shipped = config.LANES.fable;
-    config.LANES.fable = ["--provider", "ollama", "--model", "qwen"];
+    const shipped = lanes().fable;
+    lanes().fable = ["--provider", "ollama", "--model", "qwen"];
     let result;
     try {
       result = await run("sb2:haiku", ["t1"], ["--cells", "sb2:flash", "--env", "none"]);
     } finally {
-      config.LANES.fable = shipped;
+      lanes().fable = shipped;
     }
     const { code, stderr } = result;
     expect(code).toBe(0);

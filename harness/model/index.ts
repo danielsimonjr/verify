@@ -16,7 +16,6 @@ export {
   canonicalLocalProvider,
   createBackend,
   DEFAULT_LLAMACPP_BASE_URL,
-  DEFAULT_OLLAMA_BASE_URL,
   DEFAULT_PI_MAX_TOKENS,
   DEFAULT_RETRIES,
   DEFAULT_TIMEOUT_MS,

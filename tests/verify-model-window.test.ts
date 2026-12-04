@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { CLAUDE_CODE_WINDOWS, LANES } from "../harness/config.ts";
+import { claudeCodeWindow, lanes } from "../harness/models.ts";
 import { main as modelCheckMain } from "../harness/model/check.ts";
 import { parseContextSize, resolveLocalConfig } from "../harness/model/config.ts";
 import { ModelError } from "../harness/model/types.ts";
@@ -79,7 +79,7 @@ describe("resolveWindow", () => {
 
   test("claude-code table", async () => {
     const got = await resolveWindow({ provider: "claude-code", model: "claude-haiku-5-5" });
-    expect(got).toEqual({ window: CLAUDE_CODE_WINDOWS["claude-haiku-5-5"]!, source: "table" });
+    expect(got).toEqual({ window: claudeCodeWindow("claude-haiku-5-5")!, source: "table" });
     await expect(resolveWindow({ provider: "claude-code", model: "claude-nope-9" })).rejects.toThrow(/claude-nope-9/);
     await expect(resolveWindow({ provider: "claude-code", model: "constructor" })).rejects.toThrow(/constructor/);
   });
@@ -124,9 +124,9 @@ describe("parseContextSize", () => {
 });
 
 test("every lane model has a window", () => {
-  for (const flags of Object.values(LANES)) {
+  for (const flags of Object.values(lanes())) {
     const model = flags[flags.indexOf("--model") + 1]!;
-    expect(CLAUDE_CODE_WINDOWS[model]).toBeGreaterThan(0);
+    expect(claudeCodeWindow(model)).toBeGreaterThan(0);
   }
 });
 

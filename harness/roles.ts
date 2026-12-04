@@ -12,7 +12,8 @@
  */
 
 import { CLAUDE_CODE_PROVIDER, isClaudeCodeProvider } from "./claude/provider.js";
-import { DEFAULT_LLAMACPP_BASE_URL, DEFAULT_OLLAMA_BASE_URL, type ContextSize } from "./model/config.js";
+import { DEFAULT_LLAMACPP_BASE_URL, type ContextSize } from "./model/config.js";
+import { ollamaBaseUrl } from "./models.js";
 import { canonicalLocalProvider } from "./model/index.js";
 
 /** The verifier roles, in the order of their phases. */
@@ -129,7 +130,7 @@ export function roleKey(m: RoleModel): string {
 function localServer(m: RoleModel): string | null {
   const local = canonicalLocalProvider(m.provider);
   if (!local) return null;
-  return m.baseUrl ?? (local === "ollama" ? DEFAULT_OLLAMA_BASE_URL : DEFAULT_LLAMACPP_BASE_URL);
+  return m.baseUrl ?? (local === "ollama" ? ollamaBaseUrl() : DEFAULT_LLAMACPP_BASE_URL);
 }
 
 /**

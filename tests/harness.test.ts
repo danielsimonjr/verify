@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ExcelJS from "exceljs";
 
-import { BENCHES, LANES, REPO, benchRoot } from "../harness/config.ts";
+import { BENCHES, REPO, benchRoot } from "../harness/config.ts";
+import { lanes } from "../harness/models.ts";
 import { baseOf } from "../harness/driver.ts";
 import { isLeakBlocked } from "../harness/materialize/base.ts";
 import { renderCellsTsv, renderOpenaiMessages } from "../harness/materialize/renderers.ts";
@@ -15,7 +16,7 @@ describe("config", () => {
   test("repo contains harness/", () => {
     expect(existsSync(join(REPO, "harness"))).toBe(true);
     expect(BENCHES).toContain("sb2");
-    expect(LANES.fable.join(" ")).toContain("claude-fable-5-1");
+    expect(lanes().fable!.join(" ")).toContain("claude-fable-5-1");
   });
   test("benchRoot throws when unset", () => {
     const prev = process.env.VERIHARNESS_BENCH_ROOT;

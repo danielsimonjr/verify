@@ -28,7 +28,7 @@ import {
   isClaudeCodeProvider,
   modelCheck,
 } from "../claude/index.js";
-import { claudeCodeWindow } from "../config.js";
+import { claudeCodeWindow } from "../models.js";
 import { isMain } from "../runtime.js";
 import { resolveLocalConfig, secondsToMs, type BackendDeps, type ContextSize } from "./config.js";
 import { prepareLocalProvider } from "./prepare.js";

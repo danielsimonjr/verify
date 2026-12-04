@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { ollamaBaseUrl } from "../harness/models.ts";
 import { ROLES, parseRoleOptions, resolveRoles, roleKey, sharedServerWarnings, type RoleModel } from "../harness/roles.ts";
 
 describe("parseRoleOptions", () => {
@@ -116,7 +117,7 @@ describe("sharedServerWarnings", () => {
     expect(w).toHaveLength(1);
     expect(w[0]).toContain("checker");
     expect(w[0]).toContain("challenger");
-    expect(w[0]).toContain("http://127.0.0.1:11434");
+    expect(w[0]).toContain(ollamaBaseUrl());
   });
 
   test("one model with two context sizes on one server: a warning too (the server reloads it)", () => {
