@@ -153,16 +153,16 @@ export function resolveLocalConfig(input: LocalModelInput): LocalModelConfig {
       input.frequencyPenalty ??
       optionalNumber(env.VERIHARNESS_FREQUENCY_PENALTY, "VERIHARNESS_FREQUENCY_PENALTY") ??
       input.defaults?.frequencyPenalty,
-    maxTokens: positiveInteger(
-      input.maxTokens ?? optionalNumber(env.VERIHARNESS_MAX_TOKENS, "VERIHARNESS_MAX_TOKENS"),
-      "max tokens",
-    ),
-    contextSize: positiveInteger(
+    maxTokens:
+      input.maxTokens !== undefined
+        ? positiveInteger(input.maxTokens, "max tokens")
+        : checkedVariable(env, "VERIHARNESS_MAX_TOKENS", (n) => positiveInteger(n, "max tokens")),
+    contextSize:
       input.contextSize === "auto"
         ? undefined
-        : (input.contextSize ?? optionalNumber(env.VERIHARNESS_CONTEXT_SIZE, "VERIHARNESS_CONTEXT_SIZE")),
-      "context size",
-    ),
+        : input.contextSize !== undefined
+          ? positiveInteger(input.contextSize, "context size")
+          : checkedVariable(env, "VERIHARNESS_CONTEXT_SIZE", (n) => positiveInteger(n, "context size")),
     timeoutMs: input.timeoutMs === undefined ? timeoutFromEnv(env) : positiveTimeout(input.timeoutMs),
     retries: input.retries === undefined ? retriesFromEnv(env) : nonNegativeInteger(input.retries, "retries"),
   };
@@ -204,6 +204,24 @@ function optionalNumber(raw: string | undefined, name: string): number | undefin
   return n;
 }
 
+/**
+ * The number in the variable `name`, checked by `check`, or undefined when the variable is absent or blank.
+ * An invalid value is an error that names the variable and the value.
+ */
+function checkedVariable(
+  env: NodeJS.ProcessEnv,
+  name: string,
+  check: (n: number) => number | undefined,
+): number | undefined {
+  const n = optionalNumber(env[name], name);
+  if (n === undefined) return undefined;
+  try {
+    return check(n);
+  } catch (err) {
+    throw new Error(`${name} '${env[name]}': ${(err as Error).message}`);
+  }
+}
+
 function positiveInteger(value: number | undefined, name: string): number | undefined {
   if (value === undefined) return undefined;
   if (!Number.isInteger(value) || value <= 0) throw new Error(`${name} must be a positive integer`);
@@ -235,15 +253,14 @@ export function secondsToMs(seconds: number, name: string): number {
 }
 
 function timeoutFromEnv(env: NodeJS.ProcessEnv): number {
-  const seconds = optionalNumber(env.VERIHARNESS_MODEL_TIMEOUT, "VERIHARNESS_MODEL_TIMEOUT");
-  if (seconds === undefined) return DEFAULT_TIMEOUT_MS;
-  if (seconds <= 0) throw new Error("VERIHARNESS_MODEL_TIMEOUT must be positive");
-  return secondsToMs(seconds, "VERIHARNESS_MODEL_TIMEOUT");
+  const ms = checkedVariable(env, "VERIHARNESS_MODEL_TIMEOUT", (seconds) => {
+    if (seconds <= 0) throw new Error("the timeout must be positive");
+    return secondsToMs(seconds, "the timeout");
+  });
+  return ms === undefined ? DEFAULT_TIMEOUT_MS : ms;
 }
 
 function retriesFromEnv(env: NodeJS.ProcessEnv): number {
-  const n = optionalNumber(env.VERIHARNESS_MODEL_RETRIES, "VERIHARNESS_MODEL_RETRIES");
-  if (n === undefined) return DEFAULT_RETRIES;
-  if (!Number.isInteger(n) || n < 0) throw new Error("VERIHARNESS_MODEL_RETRIES must be a non-negative integer");
-  return n;
+  const n = checkedVariable(env, "VERIHARNESS_MODEL_RETRIES", (v) => nonNegativeInteger(v, "retries"));
+  return n === undefined ? DEFAULT_RETRIES : n;
 }

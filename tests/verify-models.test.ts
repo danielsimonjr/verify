@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, test } from "bun:test";
 
 import { resolveLocalConfig } from "../harness/model/config.ts";
@@ -14,6 +14,7 @@ import {
   judgeModel,
   lanes,
   loadModels,
+  modelsFileEnv,
   ollamaBaseUrl,
 } from "../harness/models.ts";
 
@@ -168,6 +169,17 @@ describe("the judges", () => {
       () => judgeModel("jb-judge", env),
       (err: unknown) => err instanceof ModelsFileError && err.path === path && /role "jb-judge"/.test(err.reason),
     );
+  });
+});
+
+describe("the models file for a child process", () => {
+  test("a relative path becomes absolute, so a child with another working folder reads the same file", () => {
+    assert.deepEqual(modelsFileEnv({ [MODELS_FILE_ENV]: "rel/m.yaml" }), { [MODELS_FILE_ENV]: resolve("rel/m.yaml") });
+  });
+
+  test("a blank or absent variable adds nothing, so the child reads the shipped file", () => {
+    assert.deepEqual(modelsFileEnv({}), {});
+    assert.deepEqual(modelsFileEnv({ [MODELS_FILE_ENV]: "  " }), {});
   });
 });
 

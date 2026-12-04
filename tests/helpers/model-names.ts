@@ -21,11 +21,20 @@ const SHAPES: RegExp[] = [
   /\b11434\b/g,
 ];
 
-/** The text of `line` without a trailing line comment, and "" for a line that is only a comment. */
-export function withoutComment(line: string): string {
+/** True for a file type whose comments start with `#`. In a TypeScript file `#` starts a private field. */
+export function hashComments(file: string): boolean {
+  return /\.(?:sh|py|ya?ml)$/.test(file);
+}
+
+/**
+ * The text of `line` without a trailing line comment, and "" for a line that is only a comment.
+ * `hash` says that `#` starts a comment (shell, Python and YAML files).
+ */
+export function withoutComment(line: string, hash = false): string {
   const t = line.trimStart();
-  if (t.startsWith("//") || t.startsWith("*") || t.startsWith("/*") || t.startsWith("#")) return "";
-  return line.replace(/\s\/\/.*$/, "").replace(/\s#\s.*$/, "");
+  if (t.startsWith("//") || t.startsWith("*") || t.startsWith("/*") || (hash && t.startsWith("#"))) return "";
+  const cut = line.replace(/\s\/\/.*$/, "");
+  return hash ? cut.replace(/\s#\s.*$/, "") : cut;
 }
 
 /**
@@ -71,7 +80,7 @@ export function scan(files: readonly string[], values: readonly string[]): strin
     readFileSync(file, "utf8")
       .split(/\r?\n/)
       .forEach((line, i) => {
-        if (modelNameHits(withoutComment(line), values).length > 0) found.push(`${file}:${i + 1}: ${line.trim()}`);
+        if (modelNameHits(withoutComment(line, hashComments(file)), values).length > 0) found.push(`${file}:${i + 1}: ${line.trim()}`);
       });
   }
   return found;

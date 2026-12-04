@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "bun:test";
@@ -220,4 +220,13 @@ test("readModelsFile reads a file, and a missing file is an error with the path"
     () => readModelsFile(missing),
     (err: unknown) => err instanceof ModelsFileError && err.path === missing && /read/.test(err.reason),
   );
+});
+
+test("the example in the README section 'The models file' passes the check", () => {
+  const readme = readFileSync(join(import.meta.dir, "..", "README.md"), "utf8").replaceAll("\r\n", "\n");
+  const section = readme.slice(readme.indexOf("## The models file"));
+  const block = /```yaml\n([\s\S]*?)```/.exec(section);
+  assert.ok(block, "the section has a yaml block");
+  const file = parseModelsFile(block![1]!, "README.md");
+  assert.ok(Object.keys(file.roles).length > 0);
 });

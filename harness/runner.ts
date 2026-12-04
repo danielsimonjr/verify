@@ -25,7 +25,8 @@ import { parseDriverArgv } from "./driver.js";
 import { parseRoleOptions, type Role, type RoleModel } from "./roles.js";
 import { exists, isDir, mtime, readText, rmrf, walkFiles, writeJson } from "./fsutil.js";
 import { flagValue, withModelOverride } from "./model/flags.js";
-import { lanes } from "./models.js";
+import { lanes, modelsFileEnv } from "./models.js";
+import { resolveModelsPath } from "./models-file.js";
 import { PyRandom, pyRound } from "./pyrandom.js";
 import { harnessCommand, isMain } from "./runtime.js";
 import { renderViews } from "./views.js";
@@ -75,7 +76,12 @@ function runToExit(cmd: string[], outFd: number): Promise<number> {
         resolve(rc);
       }
     };
-    const child = spawn(cmd[0]!, cmd.slice(1), { cwd: config.REPO, stdio: ["ignore", outFd, outFd] });
+    const child = spawn(cmd[0]!, cmd.slice(1), {
+      cwd: config.REPO,
+      stdio: ["ignore", outFd, outFd],
+      // The driver reads the same models file as the runner, whatever its working folder is.
+      env: { ...process.env, ...modelsFileEnv() },
+    });
     child.once("error", (e) => {
       writeSync(outFd, `spawn failed: ${e.message}\n`);
       finish(1);
@@ -473,6 +479,14 @@ export async function main(argv: string[] = process.argv.slice(2), deps: RunnerD
     }
     if (!isLane(pool) && !args.lane && !Object.hasOwn(config.POOL_LANES, pool)) {
       process.stderr.write(`error: pool '${pool}' names no lane; pass --lane\n`);
+      return 2;
+    }
+    const poolLane = config.POOL_LANES[pool];
+    if (!isLane(pool) && !args.lane && poolLane !== undefined && !isLane(poolLane)) {
+      process.stderr.write(
+        `error: pool '${pool}' is checked by the lane '${poolLane}', and the models file ${resolveModelsPath()} has no role lane-${poolLane}; ` +
+          `pass --lane (known: ${Object.keys(lanes()).join(", ")})\n`,
+      );
       return 2;
     }
   }

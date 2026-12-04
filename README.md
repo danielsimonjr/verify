@@ -280,6 +280,7 @@ schema: 1
 hosts:
   ollama: { provider: ollama, url: "http://127.0.0.1:11434" }
   claude-code: { provider: anthropic }
+  judge-proxy: { provider: google, url: "http://127.0.0.1:4000/v1" }
 roles:
   lane-opus: { model: "claude-opus-5-5", host: claude-code, num_ctx: 1000000 }
   jb-judge: { model: "gemini-3-flash-preview", host: judge-proxy }

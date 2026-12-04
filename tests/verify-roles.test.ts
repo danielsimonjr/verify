@@ -23,11 +23,11 @@ describe("parseRoleOptions", () => {
   test("a base URL and a context size attach to a role that names its model", () => {
     const r = parseRoleOptions(
       ["checker=ollama:qwen3.5:9b"],
-      ["checker=http://192.168.1.169:11434"],
+      ["checker=http://ollama.example:11434"],
       ["checker=32768"],
     );
     expect(r).toEqual({
-      checker: { provider: "ollama", model: "qwen3.5:9b", baseUrl: "http://192.168.1.169:11434", contextSize: 32768 },
+      checker: { provider: "ollama", model: "qwen3.5:9b", baseUrl: "http://ollama.example:11434", contextSize: 32768 },
     });
   });
 
@@ -138,7 +138,7 @@ describe("sharedServerWarnings", () => {
     expect(
       sharedServerWarnings({
         checker: { provider: "ollama", model: "a" },
-        challenger: { provider: "ollama", model: "b", baseUrl: "http://192.168.1.169:11434" },
+        challenger: { provider: "ollama", model: "b", baseUrl: "http://ollama.example:11434" },
         reviewer: cc,
         fixer: cc,
       }),

@@ -6,7 +6,10 @@
  * A command reads the file once, at its first need, and keeps it for the rest of the run.
  */
 
+import { resolve } from "node:path";
+
 import {
+  MODELS_FILE_ENV,
   ModelsFileError,
   readModelsFile,
   resolveModelsPath,
@@ -43,6 +46,16 @@ export function loadModels(env: NodeJS.ProcessEnv = process.env): ModelsFile {
     cache.set(path, file);
   }
   return file;
+}
+
+/**
+ * The variable that makes a child process read the same models file as this process. A relative path
+ * becomes absolute, because a child can run in another working folder. Nothing is added when the
+ * variable is absent or blank: the child then reads the shipped file, as this process does.
+ */
+export function modelsFileEnv(env: NodeJS.ProcessEnv = process.env): Record<string, string> {
+  const value = env[MODELS_FILE_ENV]?.trim();
+  return value ? { [MODELS_FILE_ENV]: resolve(value) } : {};
 }
 
 /** The value of a variable, or `undefined` when it is absent or blank. */

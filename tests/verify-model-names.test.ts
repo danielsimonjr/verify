@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { describe, test } from "bun:test";
 
 import { readModelsFile, shippedModelsPath } from "../harness/models-file.ts";
-import { modelNameHits, scan, sourceFiles, withoutComment } from "./helpers/model-names.ts";
+import { hashComments, modelNameHits, scan, sourceFiles, withoutComment } from "./helpers/model-names.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -115,6 +115,26 @@ describe("the matcher", () => {
     assert.equal(withoutComment(" * phi4:14b"), "");
     assert.equal(withoutComment('const a = 1; // phi4:14b'), "const a = 1;");
     assert.equal(withoutComment('fetch("http://x.example/a")'), 'fetch("http://x.example/a")');
+  });
+
+  test("a hash starts a comment in a shell, Python or YAML file only", () => {
+    assert.equal(withoutComment("# phi4:14b", true), "");
+    assert.equal(withoutComment("x=1 # phi4:14b", true), "x=1");
+    assert.notEqual(withoutComment('#model = "phi4:14b";'), "");
+    assert.notEqual(withoutComment('const s = "a # phi4:14b";'), "");
+    assert.equal(hashComments("a.sh"), true);
+    assert.equal(hashComments("a.ts"), false);
+  });
+
+  test("finds a model name behind a hash in a TypeScript file, and skips it in a shell file", () => {
+    const dir = mkdtempSync(join(tmpdir(), "veriharness-guard-"));
+    try {
+      writeFileSync(join(dir, "a.ts"), 'class A {\n  #model = "phi4:14b";\n}\n');
+      writeFileSync(join(dir, "b.sh"), "# phi4:14b\n");
+      assert.equal(scan(sourceFiles([dir], EXTS), []).length, 1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test("finds a hit in a file on disk (a family in no list)", () => {

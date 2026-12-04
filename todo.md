@@ -13,7 +13,7 @@ Open work for this repository. Check an item off when it lands, in the same comm
 - [x] A model for each role: `--role ROLE=PROVIDER:MODEL`, `--role-base-url` and `--role-context-size` on the driver and the runner; a fixer on another model than the reviewer gets a new session; one usage limit for all Claude Code roles; `docs/roles.md`. Done in 0.4.0.
 - [x] `run()` in `harness/grade/proc.ts`: the stdout cap kills the process tree but does not run the stop hook, so an SB2 recalc whose output passes 256 MiB leaves its container running. The grandchild-kill test races process start-up against a 2.5 s timer and fails on a loaded host. Done in #17 (one stop path for the timeout and the cap; hook `onKill`).
 - [x] Publish to npm from CI on a pushed `v*` tag (`.github/workflows/publish.yml`, repo secret `NPM`). 0.4.1 is the first CI-published version.
-- [x] One models file: `models.yaml` at the package root names every model and every model-server address that the code used as a default (lanes, judges, the Ollama address). A reader, `VERIHARNESS_MODELS_FILE`, a guard test, and a README setup step.
+- [ ] One models file: `models.yaml` at the package root names every model and every model-server address that the code used as a default (lanes, judges, the Ollama address). A reader, `VERIHARNESS_MODELS_FILE`, a guard test, and a README setup step.
 
 ## Quality gates
 

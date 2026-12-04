@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { lanes } from "../harness/models.ts";
+import { clearModelsCache, lanes } from "../harness/models.ts";
 import { flagsForLane, main } from "../harness/runner.ts";
 import { addTask, captureStderr, makeSandbox, type Sandbox } from "./fixtures/verify-runner/sandbox.ts";
 
@@ -20,6 +21,7 @@ const stubDriver = (sleepMs: number) => (ws: string, flags: string[]) => [proces
 interface Launch {
   startedAt: number;
   flags: string[];
+  modelsFile: string | null;
 }
 const launchOf = (cell: string, key: string): Launch => JSON.parse(readFileSync(join(sb.runsDir, "run", cell, key, "launch.json"), "utf8"));
 
@@ -133,6 +135,54 @@ describe("the Claude Code lanes", () => {
     expect(launchOf("sb2_flash", "t1").flags).toContain("claude-haiku-5-5");
   });
 
+});
+
+describe("the models file reaches the runner and its drivers", () => {
+  const FILE = [
+    "schema: 1",
+    "hosts:",
+    "  hosted: { provider: anthropic }",
+    "roles:",
+    "  lane-opus: { model: custom-model-o, host: hosted, num_ctx: 1000 }",
+    "",
+  ].join(String.fromCharCode(10));
+
+  test("a lane model of another file reaches the driver flags, and the driver inherits the absolute path", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "veriharness-runner-models-"));
+    try {
+      writeFileSync(join(dir, "m.yaml"), FILE);
+      const before = process.cwd();
+      process.chdir(dir);
+      try {
+        const { code } = await run("sb2:opus", ["t1"], ["--env", "none"], { env: { VERIHARNESS_MODELS_FILE: "m.yaml" } });
+        expect(code).toBe(0);
+      } finally {
+        process.chdir(before);
+      }
+      const { flags, modelsFile } = launchOf("sb2_opus", "t1");
+      expect(flags).toContain("custom-model-o");
+      expect(modelsFile).toBe(resolve(dir, "m.yaml"));
+    } finally {
+      clearModelsCache();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a file that lacks the lane of a pool is an error that names the pool, the lane and the path", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "veriharness-runner-models-"));
+    try {
+      const path = join(dir, "m.yaml");
+      writeFileSync(path, FILE);
+      const { code, stderr } = await run("sb2:flash", ["t1"], ["--env", "none"], { env: { VERIHARNESS_MODELS_FILE: path } });
+      expect(code).toBe(2);
+      expect(stderr).toContain("flash");
+      expect(stderr).toContain("fable");
+      expect(stderr).toContain(path);
+    } finally {
+      clearModelsCache();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("--env none applies to every cell, and the runner warns about the cells that lose the jail", () => {

@@ -19,6 +19,8 @@ All notable changes to this project are recorded here. The format follows
   `VERIHARNESS_OLLAMA_BASE_URL` and `OLLAMA_HOST` first. `sharedServerWarnings` now also reads `OLLAMA_HOST`, as
   the model config already did. A blank `JB_JUDGE_MODEL` or `JB_JUDGE_API_BASE` counts as unset.
   The llama.cpp address is unchanged (built-in default).
+- The runner passes its models file to each driver as an absolute path (`VERIHARNESS_MODELS_FILE`), so a driver in another working folder reads the same file. A pool whose lane the file does not define (the `flash` pool and the lane `fable`) is an error that names the path.
+- An invalid `VERIHARNESS_CONTEXT_SIZE`, `VERIHARNESS_MAX_TOKENS`, `VERIHARNESS_MODEL_TIMEOUT` or `VERIHARNESS_MODEL_RETRIES` is an error that names the variable and the value.
 - Documentation examples use `ollama.example` instead of a real host name and address.
 - A test checks that `harness/pi-home/models.json` and `harness/scripts/litellm.yaml` name the model and address of
   the `wsb-judge` role. The guard test `tests/verify-model-names.test.ts` fails when a source file holds a model name.
