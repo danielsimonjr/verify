@@ -287,3 +287,14 @@ describe("the read", () => {
     assert.equal(readModelsFile(shippedModelsPath()).schema, 1);
   });
 });
+
+describe("a host that exists with no url", () => {
+  test("the message says the host has no url, not that it is missing from hosts", () => {
+    // The file check refuses an ollama host with no url, so only the llamacpp host reaches this message.
+    writeFileSync(path, FILE.replace(/ {2}llamacpp: .*\n/, "  llamacpp: { provider: openai }\n"));
+    assert.throws(
+      () => llamacppBaseUrl(env),
+      (err: unknown) => err instanceof ModelsFileError && /host "llamacpp" has no url/.test(err.reason) && !/is not in hosts/.test(err.reason),
+    );
+  });
+});
