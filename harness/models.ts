@@ -126,6 +126,21 @@ export function claudeCodeWindow(model: string, env: NodeJS.ProcessEnv = process
 }
 
 /**
+ * The url of a named host of the file.
+ *
+ * @throws ModelsFileError when the host is not in hosts, or when it has no url. The two cases have
+ * two messages, because the fix differs: add the host, or add its url.
+ */
+function hostUrl(file: ReturnType<typeof loadModels>, name: string): string {
+  if (!Object.hasOwn(file.hosts, name)) {
+    throw new ModelsFileError(file.path, `host "${name}" is not in hosts, and no variable gives the address`);
+  }
+  const url = file.hosts[name]?.url;
+  if (!url) throw new ModelsFileError(file.path, `host "${name}" has no url, and no variable gives the address`);
+  return url;
+}
+
+/**
  * The address of the Ollama server: `VERIHARNESS_OLLAMA_BASE_URL`, then `OLLAMA_HOST`, then the
  * url of the host `ollama` of the file. A blank variable counts as absent.
  *
@@ -134,10 +149,7 @@ export function claudeCodeWindow(model: string, env: NodeJS.ProcessEnv = process
 export function ollamaBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   const set = variable(env, "VERIHARNESS_OLLAMA_BASE_URL") ?? variable(env, "OLLAMA_HOST");
   if (set) return set;
-  const file = loadModels(env);
-  const host = Object.hasOwn(file.hosts, OLLAMA_HOST_NAME) ? file.hosts[OLLAMA_HOST_NAME] : undefined;
-  if (!host?.url) throw new ModelsFileError(file.path, `host "${OLLAMA_HOST_NAME}" is not in hosts, and no variable gives the address`);
-  return host.url;
+  return hostUrl(loadModels(env), OLLAMA_HOST_NAME);
 }
 
 /**
@@ -150,10 +162,7 @@ export function ollamaBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
 export function llamacppBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   const set = variable(env, "VERIHARNESS_LLAMACPP_BASE_URL") ?? variable(env, "LLAMA_BASE_URL");
   if (set) return set;
-  const file = loadModels(env);
-  const host = Object.hasOwn(file.hosts, LLAMACPP_HOST_NAME) ? file.hosts[LLAMACPP_HOST_NAME] : undefined;
-  if (!host?.url) throw new ModelsFileError(file.path, `host "${LLAMACPP_HOST_NAME}" is not in hosts, and no variable gives the address`);
-  return host.url;
+  return hostUrl(loadModels(env), LLAMACPP_HOST_NAME);
 }
 
 /** The variable that replaces the model of a judge, or `undefined` for a judge with no such variable. */

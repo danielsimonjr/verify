@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-09
+
 ### Added
 - `models.yaml` at the package root: the one place that names the verifier lanes, the benchmark judges and the
   Ollama address. `VERIHARNESS_MODELS_FILE` names another file (a blank value counts as absent). The reader is
@@ -36,6 +38,7 @@ All notable changes to this project are recorded here. The format follows
   owns is not read. Another local user can no longer plant a cache hit that skips the live tool check.
 
 ### Fixed
+- `llamacppBaseUrl` and `ollamaBaseUrl` say `host "<name>" has no url` when the host is in the file and has no url. The message said the host was not in hosts, which sent the reader to add a host that already existed.
 - The test "a recalc timeout waits for a slow docker kill to finish" has its own 30 s timeout. Its fake kill takes 11 s by design, so a bare `bun test` (5 s default) timed it out on Windows.
 - The test of a relative `CLAUDE_CONFIG_DIR` runs in its own temp folder, so a test run no longer leaves `rel-config-dir-for-test` in the repo root.
 
